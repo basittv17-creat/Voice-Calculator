@@ -50,3 +50,5 @@
 - Speak both clauses without a pause, then separately; inspect candidate boundaries and append behavior. Use identical phrases and verify only the selected row is removed after applying. Check an incomplete final phrase remains visible for correction. Cancel during processing and ensure stale text never appears.
 
 - Review the four-item Section 20 example. Set all bare prices to line totals (2400 PKR), then per-unit (5100 PKR) on a fresh draft. Confirm only selected rows; change a price interpretation and verify its selection is cleared. Double-tap apply and verify no duplicate items. Preserve unselected phrases and explicit rate modes. Reopen the guide from Settings.
+
+- Once both approved narration assets exist, verify packaged playback takes precedence over TTS, works without internet and without a system voice, stops on background/dismissal, and retries/falls back honestly if playback fails. Verify both language scripts and native pronunciation.

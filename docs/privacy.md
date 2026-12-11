@@ -15,3 +15,5 @@ Before release, inspect the permission and provider declarations after dependenc
 ## Tutorial narration
 
 The source uses the installed Android TTS service for fixed, non-personal tutorial text only, selecting a matching language voice marked non-network and not marked missing data. It does not pass user bills or transcripts, request INTERNET, download voices, or record tutorial audio. Playback stops on dismissal/background. A system engine is a separate service; verify its actual offline behavior before release. Text fallback is available without TTS. Guide acknowledgement and first autoplay attempt are kept in app-local preferences.
+
+Fixed bundled tutorial narration, if added later, is played from app resources without passing any bill or transcript to playback. The existing installed non-network TTS fallback receives only the fixed tutorial script. No bundled audio is present in this source milestone.

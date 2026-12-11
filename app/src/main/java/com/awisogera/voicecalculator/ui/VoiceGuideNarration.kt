@@ -1,6 +1,7 @@
 package com.awasigogera.voicecalculator.ui
 
 import android.content.Context
+import android.media.MediaPlayer
 import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
@@ -28,6 +29,8 @@ internal class VoiceGuideNarration(
     private val onState: (GuideAudioState) -> Unit
 ) {
     private val main = Handler(Looper.getMainLooper())
+    private val appContext = context.applicationContext
+    private var recording: MediaPlayer? = null
     private var engine: TextToSpeech? = null
     private var disposed = false
     private var ready = false
@@ -48,14 +51,55 @@ internal class VoiceGuideNarration(
 
     init {
         lifecycle.addObserver(observer)
-        if (!disposed) {
-            try {
-                engine = TextToSpeech(context.applicationContext) { status ->
-                    main.post { initialize(status) }
-                }
-            } catch (_: Exception) {
-                onState(GuideAudioState.UNAVAILABLE)
+        if (!disposed && !openBundledRecording()) openLocalTts()
+    }
+
+    /** Approved fixed recordings, when packaged, take priority over installed voices.
+     * Missing resources are expected in the source-only milestone. No download is attempted.
+     */
+    private fun openBundledRecording(): Boolean {
+        val name = if (language == Language.URDU) "guide_ur_pk" else "guide_hi_in"
+        val resource = appContext.resources.getIdentifier(name, "raw", appContext.packageName)
+        if (resource == 0) return false
+        val player = runCatching { MediaPlayer.create(appContext, resource) }.getOrNull() ?: return false
+        recording = player
+        player.setOnCompletionListener { completed ->
+            if (!disposed && recording === completed && utterance != null) {
+                utterance = null
+                onState(GuideAudioState.READY)
             }
+        }
+        player.setOnErrorListener { failed, _, _ ->
+            if (!disposed && recording === failed) {
+                useLocalTtsAfterRecordingFailure()
+            }
+            true
+        }
+        ready = true
+        onState(GuideAudioState.READY)
+        maybeAutoPlay()
+        return true
+    }
+
+    private fun useLocalTtsAfterRecordingFailure() {
+        val failed = recording
+        recording = null
+        utterance = null
+        ready = false
+        pendingAuto = false
+        runCatching { failed?.release() }
+        onState(GuideAudioState.LOADING)
+        openLocalTts()
+    }
+
+    private fun openLocalTts() {
+        if (disposed || engine != null) return
+        try {
+            engine = TextToSpeech(appContext) { status ->
+                main.post { initialize(status) }
+            }
+        } catch (_: Exception) {
+            onState(GuideAudioState.UNAVAILABLE)
         }
     }
 
@@ -105,9 +149,21 @@ internal class VoiceGuideNarration(
 
     fun play() {
         if (disposed || !ready || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
-        val tts = engine ?: return
         pendingAuto = false
         val id = UUID.randomUUID().toString()
+        val player = recording
+        if (player != null) {
+            utterance = id
+            onState(GuideAudioState.PLAYING)
+            try {
+                player.seekTo(0)
+                player.start()
+            } catch (_: Exception) {
+                useLocalTtsAfterRecordingFailure()
+            }
+            return
+        }
+        val tts = engine ?: return
         utterance = id
         onState(GuideAudioState.PLAYING)
         try {
@@ -134,6 +190,9 @@ internal class VoiceGuideNarration(
         val wasPlaying = utterance != null
         utterance = null
         runCatching { engine?.stop() }
+        recording?.let { player ->
+            runCatching { if (player.isPlaying) player.pause(); player.seekTo(0) }
+        }
         if (!disposed && ready && wasPlaying) onState(GuideAudioState.READY)
     }
 
@@ -143,6 +202,9 @@ internal class VoiceGuideNarration(
         pendingAuto = false
         utterance = null
         lifecycle.removeObserver(observer)
+        val player = recording
+        recording = null
+        runCatching { player?.release() }
         runCatching { engine?.stop() }
         runCatching { engine?.shutdown() }
         engine = null

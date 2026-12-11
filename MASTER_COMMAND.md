@@ -1,0 +1,514 @@
+# VOICE CALCULATOR — MASTER COMMAND & PROJECT SPECIFICATION
+
+**Repository:** basittv17-creat/Voice-Calculator  
+**Default branch:** main  
+**Visibility:** Public  
+**Project name:** Voice Calculator — بول کر حساب  
+**Document status:** Authoritative project brief for every future coding session
+
+---
+
+## 1. MASTER INSTRUCTION — READ THIS FIRST
+
+You are the coding agent responsible for building the Android application described in this document.
+
+Before changing anything:
+
+1. Open and inspect the complete repository on the main branch.
+2. Read this entire MASTER_COMMAND.md. Also read README.md and any existing project notes.
+3. Check the current git status, current branch, latest commit, existing files, package/namespace declarations, and Gradle configuration if present.
+4. Treat this document as the approved source of truth. Do not ask the user to repeat requirements already recorded here.
+5. The user communicates in Pakistani Urdu. Give progress reports and explanations in Pakistani Urdu, not Hindi-style Urdu. Technical names and code may remain in English.
+6. Work in small, coherent source-code changes. Keep the repository organized and push completed source changes to the main branch.
+7. Do not claim a feature is complete unless its source implementation is present and reviewed. Do not claim offline speech recognition works until it has been demonstrated without internet on an actual Android device.
+
+### ABSOLUTE CURRENT-SCOPE RESTRICTIONS
+
+The current task is source-code creation and GitHub source push only.
+
+- DO NOT run an Android build.
+- DO NOT run Gradle tasks that compile, assemble, package, install, or generate artifacts.
+- DO NOT generate APK, AAB, AAR, bundle, universal APK, debug APK, release APK, or signed/unsigned packages.
+- DO NOT upload build artifacts to GitHub Releases or elsewhere.
+- DO NOT create or request a signing keystore, passwords, upload key, or Play App Signing credentials.
+- DO NOT trigger a GitHub Actions workflow that builds an APK/AAB.
+- DO NOT say that the app has been built or tested if no build/test was run.
+- Do not run tests that require compilation as a workaround for the no-build rule. Static review and source inspection are allowed.
+- Continue coding and pushing source files only. When source work is complete, report that build, installation, and on-device verification remain pending.
+
+If a tool or workflow starts a build automatically, stop it before artifacts are produced and explain what happened.
+
+---
+
+## 2. PRODUCT PURPOSE
+
+Create a simple, reliable Android voice calculator and bill maker for Pakistani shopkeepers, small businesses, households, and general users.
+
+A user should be able to speak naturally in Urdu or Hindi, have the spoken items converted into editable bill rows, calculate the total, record discount and payment, save the bill locally, and export or share it.
+
+The app must also remain useful without voice input: users must be able to add and edit every item manually.
+
+The app is not a cloud chatbot, accounting service, payment gateway, or mandatory online POS. It is a local-first calculator and bill book.
+
+## 3. NON-NEGOTIABLE PRODUCT PRINCIPLES
+
+1. Urdu and Hindi are first-class languages. Support Urdu script for Pakistani Urdu and Devanagari for Hindi. Provide a clear language selector; do not silently change language.
+2. Core arithmetic, manual item entry, bill editing, totals, and saved bill history must work offline.
+3. Speech recognition must use an on-device model. Never send microphone audio to a cloud API or third-party server.
+4. No mandatory account, login, Firebase, user registration, paid API, subscription, or server dependency.
+5. Do not add ads, analytics, tracking, or remote configuration unless the user explicitly approves them later.
+6. The user owns their bill data. Store it locally and provide export options.
+7. Accuracy and honest uncertainty are more important than pretending every voice command was understood.
+8. Every voice-created row must be editable before the bill is finalized.
+9. The application must never silently guess whether a spoken amount means a per-unit price or a complete line price.
+10. Keep the UI native and light. Use Kotlin and Jetpack Compose; do not add decorative PNG/JPG assets to implement the app interface.
+
+---
+
+## 4. PLATFORM AND TECHNICAL DIRECTION
+
+Preferred implementation:
+
+- Native Android application.
+- Kotlin as the primary programming language.
+- Jetpack Compose with Material 3 for the UI.
+- Gradle Kotlin DSL.
+- Room over SQLite for persistent local data.
+- Android Storage Access Framework for user-controlled exports and file destinations.
+- Android Print Framework for printing.
+- Android Sharesheet / ACTION_SEND for sharing.
+- BigDecimal or safe scaled-integer arithmetic for money. Never use Float or Double for currency calculations.
+- Coroutines and Flow for asynchronous work and observable local data.
+- Keep the code modular and understandable; do not over-engineer or add unnecessary dependencies.
+
+Choose dependency versions that are mutually compatible with the installed Android Gradle Plugin, Kotlin, Compose compiler/plugin, and current stable Android SDK at implementation time. Verify official compatibility documentation before changing versions. Do not blindly copy old version numbers from examples.
+
+Use a sensible minimum Android API level that supports the agreed audience (initial proposal: minSdk 24), but verify all chosen libraries support it. Set target/compile SDK according to the currently available stable tooling and the Google Play target API requirement when preparing a release. Release compliance is a later task, not part of the present no-build scope.
+
+### Application ID / namespace
+
+Use a unique application ID and never reuse the package ID of Voting Poster Maker or any other existing app. A possible namespace to check is:
+
+    com.awisogera.voicecalculator
+
+This is only a proposed value. Before treating it as final, check that it does not conflict with an existing app or prior Play Console registration. Once a release is published, do not casually change the application ID.
+
+Initial version values may be versionCode 1 and versionName 1.0. Do not automatically increment versions on every source push. Change release version numbers only when explicitly preparing a release.
+
+---
+
+## 5. APPLICATION SCREENS AND USER EXPERIENCE
+
+Build the following screens in Compose. Use the approved visual direction: clean off-white surfaces, deep teal/green header and primary controls, mint highlights, readable dark text, rounded cards, generous touch targets, and clear totals. Support right-to-left layout for Urdu and left-to-right layout for Hindi/English as appropriate.
+
+### A. Home / Current Bill
+
+- App title: Voice Calculator — بول کر حساب.
+- Language selector: اردو / हिन्दी.
+- Current bill total shown prominently.
+- Large microphone action with clear listening/processing/complete/error states.
+- A short voice example under the microphone.
+- Editable current item list.
+- Manual Add Item action always available.
+- Visible subtotal / grand total.
+- Navigation to Bill History and Settings.
+- Microphone permission is requested only when the user initiates voice input. Do not record in the background.
+
+Suggested Urdu sample:
+    آلو دو کلو، فی کلو ایک سو بیس روپے
+
+Suggested Hindi sample:
+    आलू दो किलो, प्रति किलो एक सौ बीस रुपये
+
+### B. Add / Edit Item
+
+Every item row should support:
+
+- Item name.
+- Quantity.
+- Unit (kg, g, litre, ml, piece, dozen, packet, box, or a suitable custom unit).
+- Price mode: per-unit price OR full line price.
+- Unit price, where relevant.
+- Line total.
+- Edit, delete, and duplicate actions where useful.
+
+Allow keyboard-based manual editing and correction of voice-generated values. Do not force the user to re-speak just to correct a mistake.
+
+### C. Bill Summary / Checkout
+
+Show:
+
+- Subtotal.
+- Discount (fixed amount; optionally percentage if implemented safely).
+- Grand total after discount.
+- Received amount.
+- Remaining balance / change.
+- Optional customer name and notes.
+- Save Bill action.
+- PDF export.
+- Print.
+- Share.
+- CSV and genuine XLSX export.
+
+Do not label the balance as an amount owed when it is actually change due. Handle overpayment and underpayment clearly.
+
+### D. Bill History
+
+- List previously saved bills by date/time and bill number.
+- Search by item names, customer name, bill number, and date where practical.
+- Open and review a saved bill.
+- Edit a saved bill without corrupting its original calculations.
+- Duplicate a bill.
+- Delete with confirmation.
+- Re-export or share a saved bill.
+- Keep history available offline.
+
+### E. Settings
+
+- Language selection.
+- Number display preference where practical.
+- Currency preference; default currency: Pakistani Rupee (PKR / Rs).
+- Speech model status and download/storage status, if a model download option is used.
+- Storage/export help.
+- Privacy information and app version.
+
+---
+
+## 6. VOICE INPUT AND SPEECH-TO-TEXT
+
+Voice recognition is a critical feature and must be designed behind an abstraction so the speech engine can be replaced without rewriting the bill editor.
+
+Create clear interfaces such as:
+
+- SpeechRecognitionEngine
+- SpeechRecognitionRepository
+- VoiceInputState
+- TranscriptionResult
+
+The UI must display useful states such as idle, requesting permission, listening, processing, recognized text, needs correction, model unavailable, and error.
+
+### Offline requirement
+
+Use local/on-device speech recognition. The Android sherpa-onnx documentation describes local Android recognition that does not need internet for real-time recognition:
+https://k2-fsa.github.io/sherpa/onnx/android/index.html
+
+Evaluate suitable Urdu and Hindi models before selecting the production engine/model. Shruti is a candidate family worth evaluating, not an automatic approval. Its published Urdu/model information includes important quality caveats; do not assume Urdu/Hindi accuracy without testing:
+https://github.com/udgamlabs/shruti
+https://udgamlabs.com/models/shruti/urdu
+
+For each candidate model:
+
+1. Check its current license and notices.
+2. Check whether commercial app use is permitted.
+3. Check model size, RAM use, CPU performance, supported scripts, and Android packaging.
+4. Review published evaluation results and known limitations.
+5. Test real Pakistani Urdu speakers, Hindi speakers, English item names, and code-switching.
+6. Test numbers, decimals, units, prices, background noise, and ordinary shop environments.
+7. Keep sample audio and expected transcripts in a documented test plan without committing personal recordings or private customer data.
+8. Do not claim a word-error rate, performance result, or compatibility that has not actually been measured.
+
+### Model delivery and app-size trade-off
+
+The app must not depend on a cloud speech service. Decide whether the validated model is bundled with the app or downloaded by the user for local storage. Bundling can increase installation size; downloading can require internet on first use. Document the trade-off honestly.
+
+The basic calculator, manual entry, bill editing, and history must work even when the speech model is not installed. Never hide a first-run internet requirement. Do not download model files silently. If download is implemented, show model name, size, progress, pause/cancel/retry, checksum validation, available storage checks, and clear offline-ready status.
+
+Do not put large binary speech-model files directly into normal Git history. Document trusted model source, exact file name, version, license, and SHA-256. Use a suitable release/download mechanism only after the model and delivery approach are approved. Never use an untrusted mirror.
+
+Do not treat Android SpeechRecognizer with an offline-preference flag as proof that the app works offline. Verify airplane-mode behavior with the selected local engine.
+
+---
+
+## 7. VOICE COMMAND PARSING AND CALCULATION
+
+Speech-to-text is only the first stage. Implement a deterministic, testable Kotlin parser that converts recognized text into structured candidate items. Do not send recognized text to an online AI service.
+
+The parser should normalize:
+
+- Urdu number words and digits.
+- Hindi number words and digits.
+- Common English number words and digits where practical.
+- Urdu/Hindi/English unit words and common variants.
+- Currency words such as روپے / रुपये / rupees / Rs.
+- Mixed-language phrases and common item names.
+- Decimal quantities and prices.
+
+Use a maintainable number-word lexicon and unit dictionary. Keep the parser independent from Compose UI and database classes.
+
+### Critical price ambiguity rule
+
+These two statements do not mean the same thing:
+
+- "دو کلو آلو، فی کلو 120 روپے" — quantity 2 kg, unit price Rs 120, line total Rs 240.
+- "دو کلو آلو، کل قیمت 120 روپے" — quantity 2 kg, full line total Rs 120.
+
+If the user says only "دو کلو آلو 120 روپے" and the meaning is not clear, mark the price mode as ambiguous and ask the user to select "فی کلو قیمت" or "کل قیمت". Never silently choose one.
+
+Apply the same rule for litre, piece, dozen, packet, and other units.
+
+### Item examples to support
+
+Urdu:
+- آلو دو کلو، فی کلو ایک سو بیس روپے
+- دودھ ایک لیٹر، کل قیمت دو سو بیس روپے
+- سیب ایک درجن، کل قیمت تین سو ساٹھ روپے
+
+Hindi:
+- आलू दो किलो, प्रति किलो एक सौ बीस रुपये
+- दूध एक लीटर, कुल कीमत दो सौ बीस रुपये
+- सेब एक दर्जन, कुल कीमत तीन सौ साठ रुपये
+
+Support imperfect speech recognition gracefully. If an item name, quantity, unit, or price is missing, ask for correction or create a clearly marked incomplete row rather than inventing a value.
+
+### Calculation rules
+
+- Per-unit mode: line total = quantity × unit price.
+- Line-total mode: the spoken amount is the complete line total.
+- Discount and received amount are separate values.
+- Calculate money with decimal-safe arithmetic and a documented rounding policy.
+- Keep units dimensionally separate. Never add kg + litres + pieces into one physical quantity total.
+- Provide bill-wide monetary total and, where useful, separate quantity summaries by unit.
+- Reject invalid negative quantities/prices unless a clearly designed adjustment/refund flow explicitly supports them.
+
+---
+
+## 8. LOCAL DATA MODEL
+
+Use Room with explicit entities, DAOs, repositories, and migrations.
+
+Minimum logical entities:
+
+### Bill
+- Stable ID.
+- Human-readable bill number.
+- Created and updated timestamps.
+- Optional customer name and notes.
+- Currency code.
+- Subtotal.
+- Discount value and type.
+- Grand total.
+- Received amount.
+- Balance/change value and direction.
+- Saved state.
+
+### BillItem
+- Stable ID and parent bill ID.
+- Item name.
+- Quantity stored with adequate decimal precision.
+- Unit identifier.
+- Price mode (per-unit or line-total).
+- Unit price where applicable.
+- Line total.
+- Optional original recognized phrase for user review, only if useful and stored locally.
+
+### AppSettings
+- Selected UI language.
+- Currency preference.
+- Number formatting preference.
+- Selected speech model and local model status.
+
+Use database transactions for bill and item saves. Preserve historical bill consistency. Add migration strategy before changing schemas. Do not store microphone recordings unless a later explicit feature request requires it.
+
+---
+
+## 9. EXPORT, PRINT AND SHARE
+
+Implement actual working exports, not buttons that merely display "coming soon".
+
+- PDF: readable bill with app name, bill number/date, items, quantities, unit prices, line totals, subtotal, discount, grand total, received, and balance/change.
+- Print: Android Print Framework using the same bill layout.
+- Share: Android Sharesheet. Do not hard-code WhatsApp as the only destination; let users choose an installed app.
+- CSV: valid UTF-8 CSV with correct quoting and a format that opens properly in spreadsheet software.
+- XLSX: if the feature is named Excel/XLSX, generate a genuine valid .xlsx workbook, not a renamed CSV file. Include clear column headings and numeric cells. Keep implementation lightweight and check library licenses and app-size impact.
+- Export files only to a user-selected location or a safe app-scoped location. Use FileProvider/content URIs for sharing; do not expose raw filesystem paths.
+
+---
+
+## 10. VISUAL DESIGN AND ACCESSIBILITY
+
+Use the provided approved design direction as the visual target after the user reviews it. Build the actual UI using Compose; the image mockup is only a design reference, not a substitute for implementation.
+
+Design principles:
+- Deep teal/green primary surfaces.
+- Off-white backgrounds and subtle mint cards.
+- High-contrast text and large readable totals.
+- Large, obvious microphone button.
+- Clear table columns for item, quantity/unit, price, and line total.
+- Spacious touch targets.
+- Right-to-left layout for Urdu and proper left-to-right layout for Hindi/English.
+- Support font scaling and screen sizes.
+- Do not rely on color alone to communicate errors, payment status, or balance.
+- Provide screen-reader labels and meaningful accessibility semantics.
+- Avoid tiny text, unnecessary animation, visual clutter, and decorative image assets.
+
+Do not add a design preview image to the repository until the user has approved the preview.
+
+---
+
+## 11. PRIVACY, PERMISSIONS AND SECURITY
+
+Privacy-first behavior:
+
+- No account, login, mandatory cloud storage, or remote speech API.
+- No background microphone recording.
+- Request microphone permission only when the user taps the voice action.
+- Explain why microphone access is needed.
+- Keep transcription and bill processing on-device.
+- Do not collect analytics or crash telemetry unless explicitly approved.
+- Do not add INTERNET permission unless it is required by an approved, clearly documented optional model-download feature or another user-approved feature.
+- Do not include API keys, tokens, passwords, personal information, or private recordings in the public repository.
+- Never commit keystores, signing files, local.properties, IDE local settings, or machine-specific paths.
+- Add and maintain .gitignore protection for build outputs, local configuration, and signing secrets.
+
+Create the final Privacy Policy only after auditing the actual implementation, dependency behavior, model-download mechanism, permissions, and any data transfer. Do not make unsupported claims such as "no data is collected" until verified. The future policy should be public, readable, and consistent with the app's real behavior.
+
+---
+
+## 12. REPOSITORY AND GIT WORKFLOW
+
+The repository is public:
+
+https://github.com/basittv17-creat/Voice-Calculator
+
+- Use main as the integration branch unless the user explicitly changes this instruction.
+- Inspect before overwriting or deleting anything.
+- Preserve unrelated user work.
+- Commit source changes in coherent increments with meaningful messages.
+- Push only source code, necessary text documentation, and approved lightweight assets.
+- Never commit generated build outputs, APK/AAB files, model binaries, secrets, private user data, or temporary files.
+- After each push, verify the commit and changed file list through GitHub.
+- Report exact files added/changed and the resulting commit or repository URL.
+- Do not claim a successful push until GitHub confirms it.
+
+Suggested source organization (adapt sensibly; do not create empty folders just for appearance):
+
+    app/
+      src/main/
+        AndroidManifest.xml
+        java/<namespace>/
+          app/
+          core/
+          data/
+          domain/
+          feature/
+            home/
+            bill/
+            history/
+            settings/
+            voice/
+          ui/
+        res/
+    docs/
+    README.md
+    MASTER_COMMAND.md
+    .gitignore
+
+Use clear names, small classes, dependency injection only when it materially improves maintainability, and comments for non-obvious parsing/calculation behavior. Do not introduce complex frameworks without need.
+
+---
+
+## 13. IMPLEMENTATION PHASES
+
+Work through these phases in order. Keep the app source coherent at every push.
+
+### Phase 1 — Android project foundation
+- Create a valid native Kotlin/Compose project structure.
+- Set and document the verified unique namespace/application ID.
+- Add Material 3 theme, Urdu/Hindi locale foundation, navigation, and app shell.
+- Add safe .gitignore and project README updates.
+
+### Phase 2 — Manual calculator and bill editor
+- Build manual item entry and editable rows first.
+- Implement units and per-unit/line-total price modes.
+- Implement decimal-safe calculations, discount, received amount, and balance/change.
+- Add unit tests in source where practical, but do not execute build-dependent tests under the current no-build restriction.
+
+### Phase 3 — Local persistence and history
+- Add Room entities, DAOs, repositories, and migrations.
+- Save, edit, search, duplicate, and delete bills.
+- Ensure the app remains useful offline.
+
+### Phase 4 — Speech recognition evaluation and integration
+- Add the speech-engine abstraction and a dedicated voice test screen.
+- Evaluate licensed Urdu/Hindi on-device models.
+- Document actual model results, caveats, file sizes, and device compatibility.
+- Implement model handling and microphone lifecycle safely.
+- Integrate only a model that passes documented device testing. Until then, show an honest unsupported/model-not-installed state; do not fake recognition.
+
+### Phase 5 — Parser and voice-to-item workflow
+- Implement multilingual number/unit normalization and deterministic parsing.
+- Preserve recognized text for correction when useful.
+- Detect ambiguous or incomplete fields.
+- Show a reviewable candidate row before applying it to the bill.
+- Never assume per-unit versus line-total price when unclear.
+
+### Phase 6 — Export, print and share
+- Implement PDF, print, Sharesheet, CSV, and genuine XLSX.
+- Verify data formatting and file access statically; actual device verification is pending until builds are later authorized.
+
+### Phase 7 — UX, accessibility and privacy audit
+- Match the approved visual direction.
+- Review RTL/LTR, text scaling, accessibility, permissions, privacy, storage, and error handling.
+- Update README and add the final Privacy Policy only when the real implementation has been audited.
+
+### Phase 8 — Source-only completion review
+- Inspect every changed source file.
+- Check for placeholders, fake feature buttons, hard-coded secrets, accidental network calls, unsafe file sharing, and currency floating-point math.
+- Verify Git history and main branch contents.
+- Push all approved source/documentation changes to GitHub.
+- Produce a Pakistani Urdu completion report, separating implemented source from anything still awaiting model/device/build verification.
+
+---
+
+## 14. ACCEPTANCE CHECKLIST
+
+Do not call the source implementation complete until the code covers these requirements:
+
+- [ ] Native Kotlin Android project with Compose UI.
+- [ ] Urdu and Hindi UI/language selection.
+- [ ] RTL Urdu and LTR Hindi layout.
+- [ ] Manual item entry and editing.
+- [ ] Quantity and unit support.
+- [ ] Per-unit price versus full line-price distinction.
+- [ ] Ambiguity clarification; no silent price guessing.
+- [ ] Decimal-safe totals and discount calculations.
+- [ ] Received amount and correct remaining balance/change.
+- [ ] Separate quantity summaries by unit.
+- [ ] Local Room persistence and bill history.
+- [ ] Search, edit, duplicate, and delete saved bills.
+- [ ] On-device speech engine abstraction.
+- [ ] Verified Urdu/Hindi model selection or transparent pending status.
+- [ ] No cloud speech API and no mandatory login/server.
+- [ ] Voice transcription review before applying rows.
+- [ ] PDF export, print, generic share, CSV, and genuine XLSX source implementation.
+- [ ] Microphone permission only on user action; no background recording.
+- [ ] No secrets, keystores, private data, or build artifacts in Git.
+- [ ] README and privacy documentation match actual behavior.
+- [ ] All source changes committed and pushed to main.
+
+The build, APK/AAB generation, signing, installation, and on-device acceptance tests are deliberately OUT OF SCOPE until the user explicitly authorizes them.
+
+---
+
+## 15. FINAL OPERATING COMMAND FOR A NEW CODING CONVERSATION
+
+When this repository is opened in a new ChatGPT Work/Coding conversation, follow this instruction:
+
+"Open the public GitHub repository basittv17-creat/Voice-Calculator on main. Read MASTER_COMMAND.md completely before making any changes. It contains the full approved requirements and implementation plan. Continue the project from the actual repository state; do not ask me to repeat requirements already in the file. Communicate with me in Pakistani Urdu. Implement the complete app in native Kotlin/Jetpack Compose, save all source code and required documentation, commit and push the source changes to main. Current scope is source coding and GitHub push only: do not run any build or compilation task, do not generate APK/AAB or any build artifact, do not sign or upload binaries. Do not claim build or device testing. Follow the offline Urdu/Hindi speech, ambiguity, privacy, app-size, and bill-calculation requirements in MASTER_COMMAND.md exactly. Report what was actually implemented and pushed, and list anything that still requires device testing or later build authorization."
+
+---
+
+## 16. REFERENCE DOCUMENTATION
+
+Use official/current documentation and verify versions at implementation time:
+
+- Android developers: https://developer.android.com/
+- Jetpack Compose: https://developer.android.com/develop/ui/compose
+- Room: https://developer.android.com/training/data-storage/room
+- Android permissions: https://developer.android.com/training/permissions/requesting
+- Android Print Framework: https://developer.android.com/training/printing
+- sherpa-onnx Android: https://k2-fsa.github.io/sherpa/onnx/android/index.html
+- Shruti model family and source: https://github.com/udgamlabs/shruti
+- Shruti Urdu model notes: https://udgamlabs.com/models/shruti/urdu
+
+**End of authoritative master command.**

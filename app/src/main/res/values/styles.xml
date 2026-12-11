@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Voice Calculator</string>
+    <style name="Theme.VoiceCalculator" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowBackground">#FAF9F3</item>
+    </style>
+</resources>

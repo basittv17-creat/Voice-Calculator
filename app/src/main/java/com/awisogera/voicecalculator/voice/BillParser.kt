@@ -1,0 +1,129 @@
+package com.awisogera.voicecalculator.voice
+
+import com.awisogera.voicecalculator.domain.Currency
+import com.awisogera.voicecalculator.domain.PriceMode
+import com.awisogera.voicecalculator.domain.UnitType
+import com.awisogera.voicecalculator.domain.normalizeDigits
+import java.math.BigDecimal
+import java.text.Normalizer
+import java.util.Locale
+
+data class Candidate(
+    val phrase: String,
+    val name: String,
+    val quantity: BigDecimal?,
+    val unit: UnitType?,
+    val mode: PriceMode?,
+    val price: BigDecimal?,
+    val conflictingMarkers: Boolean,
+    val mentionedCurrency: Currency?
+)
+
+object BillParser {
+    private val tokensPattern = Regex("-?(?:[0-9]{1,3}(?:[,٬][0-9]{2,3})+|[0-9]+)(?:\\.[0-9]+)?|-?\\.[0-9]+|[\\p{L}\\p{M}]+|[₹₨$]")
+    private val unitWords = listOf(
+        UnitType.KG to "کلو|کلوگرام|کلو گرام|كيلو|किलो|किलोग्राम|किलो ग्राम|kg|kgs|kilo|kilos|kilogram",
+        UnitType.G to "گرام|ग्राम|g|gm|gram|grams",
+        UnitType.L to "لیٹر|لٹر|लीटर|लिटर|l|liter|litre|liters|litres",
+        UnitType.ML to "ملی لیٹر|ملی لٹر|मिली लीटर|मिलीलीटर|ml|milliliter|millilitre",
+        UnitType.PIECE to "عدد|پیس|دانہ|नग|पीस|टुकड़ा|pc|pcs|piece|pieces",
+        UnitType.DOZEN to "درجن|दर्जन|dozen",
+        UnitType.PACKET to "پیکٹ|पैकेट|पैकेट्स|packet|packets|pack",
+        UnitType.BOX to "ڈبہ|ڈبے|डिब्बा|डिब्बे|box|boxes"
+    ).flatMap { (unit, words) -> words.split('|').map { it.split(' ') to unit } }
+        .sortedByDescending { it.first.size }
+    private val markers = listOf(
+        PriceMode.PER_UNIT to "فی|فی یونٹ|ہر|کے حساب سے|प्रति|हर|per unit|per|each|unit price",
+        PriceMode.LINE_TOTAL to "کل قیمت|کل رقم|مجموعی قیمت|کل|کُل|कुल कीमत|कुल क़ीमत|कुल दाम|कुल|line total|total price|total"
+    ).flatMap { (mode, phrases) -> phrases.split('|').map { it.split(' ') to mode } }
+        .sortedByDescending { it.first.size }
+    private val negatives = setOf("منفی", "مائنس", "माइनस", "ऋणात्मक", "minus", "negative")
+    private val explicitCurrencies = mapOf(
+        "pkr" to Currency.PKR, "₨" to Currency.PKR,
+        "inr" to Currency.INR, "₹" to Currency.INR,
+        "usd" to Currency.USD, "$" to Currency.USD, "aed" to Currency.AED
+    )
+    private val currency = setOf("روپے", "روپیہ", "روپیے", "रुपये", "रुपए", "रुपया", "रूपये",
+        "rs", "rupee", "rupees") + explicitCurrencies.keys
+
+    fun parse(phrase: String): Candidate {
+        val normalized = normalizeDigits(Normalizer.normalize(phrase, Normalizer.Form.NFC))
+            .replace('−', '-').replace('–', '-').replace('－', '-')
+            .replace(Regex("-\\s+(?=[0-9.])"), "-")
+        val original = tokensPattern.findAll(normalized).map { it.value }.toList()
+        val tokens = original.map { word ->
+            word.lowercase(Locale.ROOT).replace('ي', 'ی').replace('ك', 'ک')
+                .replace(",", "").replace("٬", "")
+        }
+        val markerSpans = mutableListOf<Triple<Int, Int, PriceMode>>()
+        var cursor = 0
+        while (cursor < tokens.size) {
+            val marker = markers.firstOrNull { (words, _) -> tokens.matches(cursor, words) }
+            if (marker == null) cursor++ else {
+                markerSpans += Triple(cursor, cursor + marker.first.size, marker.second)
+                cursor += marker.first.size
+            }
+        }
+        val firstMarker = markerSpans.firstOrNull()?.first ?: tokens.size
+        val unitSpans = tokens.indices.mapNotNull { index ->
+            unitWords.firstOrNull { (words, _) -> tokens.matches(index, words) }
+                ?.let { Triple(index, index + it.first.size, it.second) }
+        }.filter { span ->
+            // Compound units take precedence over a unit nested inside them.
+            unitWords.none { (words, _) ->
+                words.size > span.second - span.first &&
+                    (maxOf(0, span.first - words.size + 1)..span.first).any { start ->
+                        start + words.size >= span.second && tokens.matches(start, words)
+                    }
+            }
+        }
+        val numbers = mutableListOf<Pair<Int, SpokenNumber>>()
+        cursor = 0
+        while (cursor < tokens.size) {
+            val number = NumberWords.read(tokens, cursor)
+            if (number == null) cursor++ else {
+                numbers += cursor to number
+                cursor = number.end
+            }
+        }
+        val itemUnits = unitSpans.filter { it.first < firstMarker }
+        val adjacentUnit = itemUnits.firstNotNullOfOrNull { unit ->
+            val quantity = numbers.firstOrNull { it.second.end == unit.first }
+                ?: numbers.firstOrNull { it.first == unit.second && tokens.getOrNull(it.second.end) !in currency }
+            quantity?.let { unit to it }
+        }
+        val unit = adjacentUnit?.first ?: itemUnits.singleOrNull()
+        val quantity = adjacentUnit?.second
+        val priceNumbers = numbers.filter { (start, number) ->
+            tokens.getOrNull(number.end) in currency || tokens.getOrNull(start - 1) in currency
+        }.filter { it != quantity }
+        val price = when {
+            priceNumbers.isNotEmpty() -> priceNumbers.singleOrNull()
+            markerSpans.size == 1 -> numbers.filter { it.first >= markerSpans.first().second }.singleOrNull()
+            quantity != null -> numbers.filter { it.first >= maxOf(quantity.second.end, requireNotNull(unit).second) }
+                .singleOrNull()
+            else -> null
+        }
+        val bareNumbers = numbers.filter { it.first < firstMarker && it != price }
+        val quantityValue = quantity?.second?.value ?: bareNumbers.singleOrNull()?.second?.value
+        val priceBoundary = minOf(firstMarker, price?.first ?: tokens.size)
+        val name = tokens.indices.filter { index ->
+            index < priceBoundary && tokens[index] !in currency && tokens[index] !in negatives &&
+                numbers.none { (start, number) -> index in start until number.end } &&
+                unitSpans.none { index in it.first until it.second }
+        }.joinToString(" ") { original[it] }
+        val rateUnit = unitSpans.firstOrNull { it.first >= firstMarker && it.first < (price?.first ?: tokens.size) }
+        val negative = tokens.any { it.startsWith('-') || it in negatives }
+        val currencies = tokens.mapNotNull(explicitCurrencies::get).distinct()
+        val conflicting = currencies.size > 1 || markerSpans.size > 1 || itemUnits.size > 1 || priceNumbers.size > 1 ||
+            (unit != null && rateUnit != null && unit.third != rateUnit.third) || negative
+        return Candidate(
+            phrase, name, quantityValue.takeUnless { negative }, unit?.third,
+            markerSpans.singleOrNull()?.third?.takeUnless { conflicting },
+            price?.second?.value?.takeUnless { negative || currencies.size > 1 }, conflicting, currencies.singleOrNull()
+        )
+    }
+
+    private fun List<String>.matches(index: Int, words: List<String>) =
+        index + words.size <= size && words.indices.all { this[index + it] == words[it] }
+}

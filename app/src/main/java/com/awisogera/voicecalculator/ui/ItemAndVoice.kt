@@ -1,0 +1,194 @@
+package com.awisogera.voicecalculator.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.awisogera.voicecalculator.domain.*
+import com.awisogera.voicecalculator.voice.VoiceInputState
+import java.util.UUID
+
+@Composable
+internal fun EditItem(model: BillViewModel) {
+    val item = model.editor.item
+    val candidate = model.editor.candidate
+    val settings = model.settings
+    val language = settings.language
+    val currency = model.draft.currency
+    val currencyMismatch = candidate?.mentionedCurrency?.let { it != currency } == true
+    var name by rememberSaveable { mutableStateOf(item?.name ?: candidate?.name.orEmpty()) }
+    var quantity by rememberSaveable {
+        mutableStateOf(item?.quantity?.toPlainString() ?: candidate?.quantity?.toPlainString().orEmpty())
+    }
+    var unitName by rememberSaveable { mutableStateOf((item?.unit ?: candidate?.unit)?.name) }
+    var customUnit by rememberSaveable { mutableStateOf(item?.customUnit.orEmpty()) }
+    var modeName by rememberSaveable { mutableStateOf((item?.mode ?: candidate?.mode)?.name) }
+    var price by rememberSaveable {
+        mutableStateOf(item?.price?.toPlainString() ?: candidate?.price?.takeUnless { currencyMismatch }?.toPlainString().orEmpty())
+    }
+    val unit = unitName?.let(UnitType::valueOf)
+    val mode = modeName?.let(PriceMode::valueOf)
+    val quantityValue = decimal(quantity, 6)?.takeIf { it.signum() > 0 }
+    val priceValue = decimal(price, currency.scale)
+    val canApply = name.isNotBlank() && name.length <= 100 && quantityValue != null &&
+        unit != null && (unit != UnitType.OTHER || customUnit.isNotBlank()) && mode != null && priceValue != null
+    val example = if (canApply) Item(
+        id = item?.id ?: "preview", name = name.trim(), quantity = requireNotNull(quantityValue),
+        unit = requireNotNull(unit), customUnit = if (unit == UnitType.OTHER) customUnit.trim() else "",
+        mode = requireNotNull(mode), price = requireNotNull(priceValue),
+        originalPhrase = item?.originalPhrase ?: candidate?.phrase
+    ) else null
+
+    Form {
+        (candidate?.phrase ?: item?.originalPhrase)?.let { phrase ->
+            Panel {
+                Section(language.text(Label.ORIGINAL_TEXT))
+                Text(phrase)
+            }
+        }
+        Field(name, { name = it }, language.text(Label.ITEM_NAME), limit = 100,
+            error = name.length > 100)
+        Field(quantity, { quantity = it }, language.text(Label.QUANTITY),
+            moneyInput = true, limit = 20, error = quantity.isNotBlank() && quantityValue == null)
+        if (quantity.isNotBlank() && quantityValue == null) {
+            ErrorText(language.text(Label.QUANTITY_ERROR))
+        }
+        Section(language.text(Label.CHOOSE_UNIT))
+        Actions {
+            UnitType.entries.forEach { option ->
+                FilterChip(unit == option, { unitName = option.name }, { Text(option.label(language)) })
+            }
+        }
+        if (unit == UnitType.OTHER) {
+            Field(customUnit, { customUnit = it }, language.text(Label.CUSTOM_UNIT), limit = 40)
+        }
+        Section(language.text(Label.PRICE_MODE))
+        if (candidate != null && mode == null) {
+            ErrorText(language.text(Label.AMBIGUOUS_PRICE))
+        }
+        if (candidate?.conflictingMarkers == true) {
+            Text(language.text(Label.CONFLICTING_TRANSCRIPT))
+        }
+        Actions {
+            FilterChip(mode == PriceMode.PER_UNIT, { modeName = PriceMode.PER_UNIT.name }, {
+                Text(language.text(Label.UNIT_PRICE))
+            })
+            FilterChip(mode == PriceMode.LINE_TOTAL, { modeName = PriceMode.LINE_TOTAL.name }, {
+                Text(language.text(Label.LINE_PRICE))
+            })
+        }
+        if (currencyMismatch) {
+            ErrorText(language.text(Label.CURRENCY_MISMATCH))
+        }
+        Field(price, { price = it }, language.text(Label.PRICE) + " (${currency.name})",
+            moneyInput = true, limit = 17, error = price.isNotBlank() && priceValue == null)
+        if (price.isNotBlank() && priceValue == null) {
+            ErrorText(language.text(Label.PRICE_ERROR))
+        }
+        if (example != null) Panel(mint) {
+            Text(language.text(Label.ITEM_TOTAL))
+            Text(settings.amount(example.lineTotal(currency), currency), style = MaterialTheme.typography.headlineSmall)
+        }
+        Button(
+            enabled = example != null,
+            onClick = {
+                example?.let { model.applyItem(if (item == null) it.copy(id = UUID.randomUUID().toString()) else it) }
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(if (item == null) language.text(Label.APPLY_ITEM)
+                else language.text(Label.SAVE_EDIT))
+        }
+    }
+}
+
+@Composable
+internal fun VoiceScreen(model: BillViewModel, onMicrophone: () -> Unit) {
+    val language = model.settings.language
+    var reviewText by rememberSaveable { mutableStateOf<String?>(null) }
+    val state = model.voiceState
+    val ready = model.speech.isReady(language)
+    val visibleState = if (!ready && state == VoiceInputState.Idle) VoiceInputState.ModelUnavailable else state
+    val active = state == VoiceInputState.Listening || state == VoiceInputState.Processing
+    val reviewed = reviewText == model.transcript && reviewText != null
+    val candidates = remember(reviewed, model.transcript) {
+        if (reviewed) model.reviewText() else emptyList()
+    }
+    LaunchedEffect(state) {
+        if (state is VoiceInputState.Recognized || state is VoiceInputState.NeedsCorrection) {
+            reviewText = model.transcript
+        }
+    }
+
+    Form {
+        Panel(mint) {
+            Button(onClick = onMicrophone, enabled = !active && state != VoiceInputState.RequestingPermission,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 62.dp)) {
+                MicrophoneIcon()
+                Spacer(Modifier.width(8.dp))
+                Text(language.text(Label.SPEAK))
+            }
+            if (active) TextButton(onClick = model::cancelVoice) {
+                Text(language.text(Label.STOP_MIC))
+            }
+            Text(language.voiceState(visibleState), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            Text(language.text(Label.PERMISSION_REASON))
+        }
+        Field(model.transcript, {
+            model.updateTranscript(it)
+            reviewText = null
+        }, language.text(Label.TRANSCRIPT_INPUT), limit = 1500, lines = 6, enabled = !active)
+        Actions {
+            OutlinedButton(onClick = { model.updateTranscript(language.sample()); reviewText = null }, enabled = !active) {
+                Text(language.text(Label.LOAD_EXAMPLE))
+            }
+            Button(onClick = { reviewText = model.transcript }, enabled = !active && model.transcript.isNotBlank()) {
+                Text(language.text(Label.REVIEW_ITEM))
+            }
+        }
+        candidates.forEach { candidate ->
+            Panel {
+                Text(candidate.phrase)
+                val fieldsMissing = candidate.name.isBlank() || candidate.quantity == null ||
+                    candidate.unit == null || candidate.price == null
+                if (fieldsMissing || candidate.mode == null || candidate.conflictingMarkers) {
+                    ErrorText(language.text(Label.REVIEW_WARNING))
+                }
+                OutlinedButton(onClick = { model.editItem(candidate = candidate) }) {
+                    Text(language.text(Label.OPEN_CANDIDATE))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun MicrophoneIcon(modifier: Modifier = Modifier.size(24.dp)) {
+    val color = LocalContentColor.current
+    Canvas(modifier) {
+        val stroke = 2.dp.toPx()
+        drawRoundRect(
+            color, topLeft = Offset(size.width * .37f, size.height * .08f),
+            size = Size(size.width * .26f, size.height * .5f),
+            cornerRadius = CornerRadius(size.width * .13f)
+        )
+        drawArc(color, startAngle = 0f, sweepAngle = 180f, useCenter = false,
+            topLeft = Offset(size.width * .22f, size.height * .25f),
+            size = Size(size.width * .56f, size.height * .52f), style = Stroke(stroke, cap = StrokeCap.Round))
+        drawLine(color, Offset(size.width * .5f, size.height * .78f),
+            Offset(size.width * .5f, size.height * .94f), stroke, StrokeCap.Round)
+        drawLine(color, Offset(size.width * .36f, size.height * .94f),
+            Offset(size.width * .64f, size.height * .94f), stroke, StrokeCap.Round)
+    }
+}

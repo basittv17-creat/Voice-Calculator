@@ -3,7 +3,6 @@
 **/.gradle/
 **/build/
 /gradle-app.setting
-!gradle/wrapper/gradle-wrapper.jar
 .externalNativeBuild/
 .cxx/
 captures/
@@ -36,3 +35,14 @@ service-account*.json
 # Temporary files
 *.tmp
 *.log
+
+# Packages and local speech models
+*.apk
+*.aab
+*.aar
+*.jar
+*.onnx
+*.cact
+*.tflite
+*.bin
+*.so

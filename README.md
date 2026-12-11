@@ -12,7 +12,7 @@ A local-first Android bill calculator for Pakistani Urdu and Hindi. The Kotlin a
 | Kotlin / Compose compiler plugin | AGP built-in Kotlin 2.2.10 / plugin 2.2.10 |
 | Compose BOM / Room / KSP | 2025.10.01 / 2.8.4 / 2.2.10-2.0.2 |
 | Android SDK | Minimum 24, compile and target 37 |
-| Application ID and version | `com.awisogera.voicecalculator`, version code 1, name 1.0 |
+| Application ID and version | `com.awasigogera.voicecalculator`, version code 1, name 1.0 |
 
 The proposed application ID did not resolve to a public Google Play listing when checked on 11 December 2026. Private Play Console registrations still need an owner-side check before a release. The source-only repository includes the Gradle Kotlin DSL configuration. A local installation of Gradle 9.3.1 is required for a future build because the wrapper JAR would be a binary.
 

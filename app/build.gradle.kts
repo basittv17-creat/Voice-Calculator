@@ -41,11 +41,11 @@ if (evaluateSpeech) {
 }
 
 android {
-    namespace = "com.awisogera.voicecalculator"
+    namespace = "com.awasigogera.voicecalculator"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.awisogera.voicecalculator"
+        applicationId = "com.awasigogera.voicecalculator"
         minSdk = 24
         targetSdk = 37
         versionCode = 1

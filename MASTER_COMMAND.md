@@ -89,7 +89,7 @@ Use a sensible minimum Android API level that supports the agreed audience (init
 
 Use a unique application ID and never reuse the package ID of Voting Poster Maker or any other existing app. A possible namespace to check is:
 
-    com.awisogera.voicecalculator
+    com.awasigogera.voicecalculator
 
 This is only a proposed value. Before treating it as final, check that it does not conflict with an existing app or prior Play Console registration. Once a release is published, do not casually change the application ID.
 
@@ -838,7 +838,7 @@ The following work must be audited against the actual repository. Complete each 
 
 6. **Project and release readiness**
    - Review Gradle configuration and dependency compatibility through source/configuration inspection.
-   - Keep application ID `com.awisogera.voicecalculator` as the proposed ID unless a verified conflict requires reporting it to the user. Do not silently change it.
+   - Keep application ID `com.awasigogera.voicecalculator` as the proposed ID unless a verified conflict requires reporting it to the user. Do not silently change it.
    - The private Play Console application-ID registration check remains a release gate and must be verified before public release; do not claim it has been checked without evidence.
    - Prepare and maintain the Urdu device acceptance checklist and model test plan.
    - Review README.md and MASTER_COMMAND.md for consistency at each substantial milestone.

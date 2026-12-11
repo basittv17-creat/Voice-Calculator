@@ -43,3 +43,8 @@
 - دوبارہ سنیں، آواز بند کریں، ڈائیلاگ بند کریں اور فون لاک کریں؛ پس منظر میں آواز جاری نہ رہے۔ ہندی میں بھی جانچیں۔
 - ایئرپلین موڈ اور مقامی آواز کے بغیر تحریری رہنمائی، دستی بل اور واضح عدم دستیابی دیکھیں۔ مائیک کے دوران رہنمائی نہ چلائیں۔
 - اصل ریکارڈ شدہ آڈیو اور مکمل وائس پریکٹس الگ باقی ہیں؛ کامیاب نتیجہ صرف عملی جانچ کے بعد درج کریں۔
+
+### Guided practice follow-up (pending authorized device test)
+
+- Start with an unsaved real bill and pending transcript; open the guide and practice. Load or speak both examples. Verify 2 kg and 600 PKR; deliberately change one amount or price mode and confirm that the mismatch is shown. End practice and verify the real bill and transcript remain unchanged.
+- Speak both clauses without a pause, then separately; inspect candidate boundaries and append behavior. Use identical phrases and verify only the selected row is removed after applying. Check an incomplete final phrase remains visible for correction. Cancel during processing and ensure stale text never appears.

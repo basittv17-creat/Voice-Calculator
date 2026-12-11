@@ -22,7 +22,7 @@ import java.util.UUID
 enum class Screen { HOME, BILL_EDIT, ITEM, CHECKOUT, HISTORY, SAVED, SETTINGS, VOICE }
 enum class Notice { SAVED, DELETED, EXPORTED, IO_ERROR, CONFLICT }
 
-data class ItemEditor(val item: Item? = null, val candidate: Candidate? = null)
+data class ItemEditor(val item: Item? = null, val candidate: Candidate? = null, val rowIndex: Int? = null, val sourceText: String? = null)
 data class PendingExport(val document: BillDocument, val format: ExportFormat)
 
 class BillViewModel(private val repository: BillingRepository, val speech: SpeechRecognitionRepository) : ViewModel() {
@@ -48,6 +48,12 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
         private set
     var transcript by mutableStateOf("")
         private set
+    var practicing by mutableStateOf(false)
+        private set
+    var practiceTranscript by mutableStateOf("")
+        private set
+    val activeTranscript get() = if (practicing) practiceTranscript else transcript
+    private var voiceGeneration = 0L
     var busy by mutableStateOf(false)
         private set
     var exportBusy by mutableStateOf(false)
@@ -95,9 +101,23 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
         }
     }
 
+    fun beginPractice() {
+        if (busy) return
+        cancelVoice()
+        practicing = true
+        screen = Screen.VOICE
+    }
+
+    fun endPractice() {
+        cancelVoice()
+        practicing = false
+        screen = Screen.HOME
+    }
+
     fun open(destination: Screen) {
         if (busy) return
         if (screen == Screen.VOICE) cancelVoice()
+        if (destination != Screen.VOICE) practicing = false
         screen = destination
     }
 
@@ -152,22 +172,26 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
         if (!busy) draft = value
     }
 
-    fun editItem(item: Item? = null, candidate: Candidate? = null) {
+    fun editItem(item: Item? = null, candidate: Candidate? = null, rowIndex: Int? = null) {
+        if (practicing) return
         editorParent = screen
-        editor = ItemEditor(item, candidate)
+        editor = ItemEditor(item, candidate, rowIndex, if (candidate != null) transcript else null)
         open(Screen.ITEM)
     }
 
     fun applyItem(item: Item) {
+        if (screen != Screen.ITEM || busy || practicing) return
+        val pending = editor.candidate
+        val index = editor.rowIndex
+        val rows = if (pending != null) BatchReview.rows(transcript) else emptyList()
+        if (pending != null && (editor.sourceText != transcript || index == null || rows.getOrNull(index)?.candidate != pending)) return
         updateDraft(draft.copy(items = if (draft.items.any { it.id == item.id }) {
             draft.items.map { if (it.id == item.id) item else it }
         } else draft.items + item))
         val phrase = editor.candidate?.phrase
         if (phrase != null) {
-            val remaining = transcript.lines().toMutableList()
-            val index = remaining.indexOfFirst { it.trim() == phrase }
-            if (index >= 0) remaining.removeAt(index)
-            updateTranscript(remaining.joinToString("\n"))
+            val row = rows[requireNotNull(index)]
+            updateTranscript(transcript.removeRange(row.start, row.end).trim())
             cancelVoice()
         }
         open(when {
@@ -259,10 +283,14 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
         transcript = value.take(1500)
     }
 
-    fun reviewText(): List<Candidate> = transcript.lineSequence().map(String::trim)
-        .filter(String::isNotEmpty).map(BillParser::parse).toList()
+    fun updateActiveTranscript(value: String) {
+        if (practicing) practiceTranscript = value.take(1500) else updateTranscript(value)
+    }
+
+    fun reviewText(): List<Candidate> = BatchReview.rows(activeTranscript).map { it.candidate }
 
     fun cancelVoice() {
+        voiceGeneration++
         voiceJob?.cancel()
         voiceJob = null
         voiceState = VoiceInputState.Idle
@@ -278,12 +306,20 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
             voiceState = VoiceInputState.ModelUnavailable
             return
         }
+        val generation = ++voiceGeneration
+        val practice = practicing
+        val previous = activeTranscript
         voiceState = VoiceInputState.Listening
         voiceJob = viewModelScope.launch {
             try {
-                val result = speech.transcribe(language) { voiceState = VoiceInputState.Processing }
+                val result = speech.transcribe(language) {
+                    if (generation == voiceGeneration) voiceState = VoiceInputState.Processing
+                }
+                if (generation != voiceGeneration || screen != Screen.VOICE || practicing != practice) return@launch
                 if (result.language != language || result.text.length > 1500) error("Invalid transcript")
-                updateTranscript(result.text)
+                val combined = listOf(previous, result.text).filter { it.isNotBlank() }.joinToString("\n")
+                if (combined.length > 1500) error("Transcript capacity exceeded")
+                updateActiveTranscript(combined)
                 val candidates = reviewText()
                 voiceState = if (candidates.isEmpty() || candidates.any {
                     it.name.isBlank() || it.quantity == null || it.unit == null || it.mode == null || it.price == null
@@ -291,7 +327,7 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (_: Exception) {
-                voiceState = VoiceInputState.Error
+                if (generation == voiceGeneration) voiceState = VoiceInputState.Error
             }
         }
     }

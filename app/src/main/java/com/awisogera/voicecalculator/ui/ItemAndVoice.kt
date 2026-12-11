@@ -135,24 +135,31 @@ internal fun VoiceScreen(model: BillViewModel, onMicrophone: () -> Unit, onGuide
     val ready = model.speech.isReady(language)
     val visibleState = if (!ready && state == VoiceInputState.Idle) VoiceInputState.ModelUnavailable else state
     val active = state == VoiceInputState.Listening || state == VoiceInputState.Processing
-    val reviewed = reviewText == model.transcript && reviewText != null
-    val candidates = remember(reviewed, model.transcript) {
+    val transcript = model.activeTranscript
+    val reviewed = reviewText == transcript && reviewText != null
+    val candidates = remember(reviewed, transcript, model.practicing) {
         if (reviewed) model.reviewText() else emptyList()
     }
     LaunchedEffect(state) {
         if (state is VoiceInputState.Recognized || state is VoiceInputState.NeedsCorrection) {
-            reviewText = model.transcript
+            reviewText = transcript
         }
     }
 
     Form {
+        if (model.practicing) Panel(mint) {
+            Text(language.pick("پریکٹس — اصل بل محفوظ ہے", "अभ्यास — वास्तविक बिल सुरक्षित है"), style = MaterialTheme.typography.titleMedium)
+            Text(PracticeReview.sample(language))
+            Text(language.pick("متوقع: 2 کلو، 600 روپے۔ دوبارہ بولنے سے پہلے غلط متن درست یا صاف کریں۔", "अपेक्षित: 2 किलो, 600 रुपये। फिर बोलने से पहले गलत पाठ सुधारें या साफ करें।"))
+            TextButton(onClick = model::endPractice) { Text(language.pick("پریکٹس ختم کریں", "अभ्यास समाप्त करें")) }
+        }
         Panel(mint) {
             if (ready) Text(language.text(Label.EVALUATION))
             Button(onClick = onMicrophone, enabled = ready && !active && state != VoiceInputState.RequestingPermission,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 62.dp)) {
                 MicrophoneIcon()
                 Spacer(Modifier.width(8.dp))
-                Text(language.text(Label.SPEAK))
+                Text(if (transcript.isNotBlank()) language.pick("مزید بولیں", "और बोलें") else language.text(Label.SPEAK))
             }
             if (active) TextButton(onClick = model::cancelVoice) {
                 Text(language.text(Label.STOP_MIC))
@@ -163,8 +170,8 @@ internal fun VoiceScreen(model: BillViewModel, onMicrophone: () -> Unit, onGuide
         }
         Text(language.pick("آپ کے بولے گئے الفاظ — بل میں شامل کرنے سے پہلے دیکھیں", "आपके बोले हुए शब्द — बिल में जोड़ने से पहले जाँचें"), style = MaterialTheme.typography.titleMedium)
         if (active) Text(language.pick("موجودہ انجن ریکارڈنگ کے بعد متن دکھاتا ہے۔", "मौजूदा इंजन रिकॉर्डिंग के बाद शब्द दिखाता है।"))
-        Field(model.transcript, {
-            model.updateTranscript(it)
+        Field(transcript, {
+            model.updateActiveTranscript(it)
             reviewText = null
         }, language.text(Label.TRANSCRIPT_INPUT), limit = 1500, lines = 6, enabled = !active)
         result?.alternativeText?.let { alternative ->
@@ -172,20 +179,21 @@ internal fun VoiceScreen(model: BillViewModel, onMicrophone: () -> Unit, onGuide
                 Text(language.pick("دوسرے زبان ماڈل کا نتیجہ — صرف موازنے کے لیے", "दूसरे भाषा मॉडल का परिणाम — केवल तुलना के लिए"))
                 Text(alternative)
                 Text(language.pick("دونوں نتائج میں مقدار اور قیمت چیک کریں؛ کوئی بھی نتیجہ خودکار طور پر درست نہیں سمجھا جاتا۔", "दोनों परिणामों में मात्रा और कीमत जाँचें; कोई भी परिणाम स्वतः सही नहीं माना जाता।"))
-                OutlinedButton(enabled = !active && alternative.length <= 1500, onClick = { model.updateTranscript(alternative); reviewText = null }) {
-                    Text(language.pick("یہ متن استعمال کریں", "यह पाठ इस्तेमाल करें"))
-                }
+                Text(language.pick("اگر دوسرا متن بہتر ہو تو اوپر صرف متعلقہ حصہ خود درست کریں۔", "यदि दूसरा पाठ बेहतर हो तो ऊपर केवल संबंधित भाग स्वयं सुधारें।"))
             }
         }
         Actions {
-            OutlinedButton(onClick = { model.updateTranscript(language.sample()); reviewText = null }, enabled = !active && model.transcript.isBlank()) {
+            OutlinedButton(onClick = { model.updateActiveTranscript(if (model.practicing) PracticeReview.sample(language) else language.sample()); reviewText = null }, enabled = !active && transcript.isBlank()) {
                 Text(language.text(Label.LOAD_EXAMPLE))
             }
-            Button(onClick = { reviewText = model.transcript }, enabled = !active && model.transcript.isNotBlank()) {
+            Button(onClick = { reviewText = transcript }, enabled = !active && transcript.isNotBlank()) {
                 Text(language.text(Label.REVIEW_ITEM))
             }
         }
-        candidates.forEach { candidate ->
+        if (model.practicing && reviewed && !active) {
+            key(transcript) { PracticeResult(language, candidates) }
+        }
+        if (!model.practicing) candidates.forEachIndexed { index, candidate ->
             Panel {
                 Text(candidate.phrase)
                 val fieldsMissing = candidate.name.isBlank() || candidate.quantity == null ||
@@ -193,7 +201,7 @@ internal fun VoiceScreen(model: BillViewModel, onMicrophone: () -> Unit, onGuide
                 if (fieldsMissing || candidate.mode == null || candidate.conflictingMarkers) {
                     ErrorText(language.text(Label.REVIEW_WARNING))
                 }
-                OutlinedButton(enabled = !active, onClick = { model.editItem(candidate = candidate) }) {
+                OutlinedButton(enabled = !active, onClick = { model.editItem(candidate = candidate, rowIndex = index) }) {
                     Text(language.text(Label.OPEN_CANDIDATE))
                 }
             }

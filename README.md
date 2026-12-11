@@ -50,3 +50,7 @@ A local first-use Urdu/Hindi guide is shown and can be reopened on the voice scr
 ## Section 22 spoken tutorial source
 
 First launch attempts to narrate the fixed Urdu/Hindi tutorial using an already-installed non-network Android TTS voice. Replay and stop controls are available; the guide shows a separate sample bill of PKR 600 and falls back to text if audio is unavailable. No bundled recording yet; device validation and interactive practice are pending. See MASTER_COMMAND.md section 22.
+
+### Guided practice and batch review follow-up
+
+The guide can open a separate practice session using microphone input if the evaluation model is ready, or typed/sample text otherwise. Editable candidate fields and explicit confirmation compare the two demo items and PKR 600 against the expected result; no real bill is changed. Currency-ended complete clauses can be reviewed separately even without line breaks; uncertain boundaries stay editable as a whole. Repeated recording appends instead of replacing prior text. No bundled narration, streaming or production speech model is claimed. Tests remain source-only.

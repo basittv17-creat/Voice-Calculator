@@ -56,7 +56,7 @@ fun CalculatorUi(
                 }
                 return@MaterialTheme
             }
-            VoiceGuide(language, showVoiceGuide) { showVoiceGuide = false }
+            VoiceGuide(language, showVoiceGuide, onPractice = model::beginPractice) { showVoiceGuide = false }
             Scaffold(
                 snackbarHost = { SnackbarHost(snackbar) },
                 topBar = { CalculatorTopBar(model, onShare) },

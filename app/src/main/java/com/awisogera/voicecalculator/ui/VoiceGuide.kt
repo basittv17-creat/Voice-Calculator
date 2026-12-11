@@ -14,7 +14,7 @@ import com.awasigogera.voicecalculator.domain.Language
 
 /** Versioned, local first-use guide. No speech permission or network required. */
 @Composable
-internal fun VoiceGuide(language: Language, requested: Boolean, onDismiss: () -> Unit) {
+internal fun VoiceGuide(language: Language, requested: Boolean, onPractice: () -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("voice-guide", 0) }
     var firstUse by rememberSaveable { mutableStateOf(!prefs.getBoolean("guide-v1-seen", false)) }
@@ -53,6 +53,7 @@ internal fun VoiceGuide(language: Language, requested: Boolean, onDismiss: () ->
                 }
                 if (audioState == GuideAudioState.LOADING) Text(language.pick("مقامی آواز تلاش کی جا رہی ہے۔", "स्थानीय आवाज़ खोजी जा रही है।"))
                 if (audioState == GuideAudioState.UNAVAILABLE) Text(language.pick("مقامی آواز دستیاب نہیں۔ نیچے تحریری رہنمائی پڑھیں۔", "स्थानीय आवाज़ उपलब्ध नहीं है। नीचे लिखे निर्देश पढ़ें।"))
+                Text(guideNarration(language))
                 Text(language.pick("۱۔ چیز کا نام، مقدار، اکائی اور قیمت واضح بولیں۔",
                     "१। वस्तु का नाम, मात्रा, इकाई और कीमत स्पष्ट बोलें।"))
                 Text(language.pick("ٹماٹر ایک کلو، کل قیمت چار سو روپے۔",
@@ -76,6 +77,7 @@ internal fun VoiceGuide(language: Language, requested: Boolean, onDismiss: () ->
                     "वॉइस मॉडल न हो तो भी हाथ से बिल बना सकते हैं।"))
             }
         },
+        dismissButton = { TextButton(onClick = { close(); onPractice() }) { Text(language.pick("پریکٹس کریں", "अभ्यास करें")) } },
         confirmButton = { TextButton(onClick = close) { Text(language.pick("سمجھ گیا", "समझ गया")) } }
     )
 }

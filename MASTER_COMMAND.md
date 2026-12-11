@@ -780,3 +780,91 @@ Speech model status: candidate model sources, publisher benchmarks, license term
 Next milestone: after separate build authorization, check the Android toolchain and verify manual billing, export and localization on the user's phone. Gather Urdu and Hindi offline model comparison results before enabling any production recognizer.
 
 **End of progress tracker and main-only policy.**
+
+---
+
+## 19. CONTINUOUS COMPLETION MANDATE — FINISH ALL REMAINING APP WORK
+
+This section is a user-approved continuation instruction. It supplements the original specification; it does not delete or weaken any earlier requirement, approved design, safety rule, or branch restriction.
+
+### 19.1 Continue until the remaining source work is complete
+
+- Do not stop at the current 74% estimate or wait for the user to repeat the next coding task.
+- At the start of each work session, read this complete master command, README.md, relevant docs, and inspect the latest repository state on the existing main branch.
+- Identify the highest-priority unfinished item in this document, implement it, review it, and push the completed source/documentation changes directly to main.
+- Continue in small, coherent milestones until every feature that can be completed and verified through source inspection is implemented.
+- After each milestone, update the progress tracker and README snapshot when the milestone materially changes project status.
+- Keep working through the remaining source tasks in dependency order. Do not mark a task complete merely because a plan, interface, placeholder, or documentation entry exists.
+- If a task genuinely requires a physical Android device, a user decision, credentials, a license approval, or separate authorization, record it as a clearly defined external blocker and continue with other independent source tasks.
+
+### 19.2 Remaining implementation and review checklist
+
+The following work must be audited against the actual repository. Complete each item if it can be safely completed within the currently authorized source-only scope:
+
+1. **Speech engine and model**
+   - Revisit the documented Urdu/Hindi model candidates and verify current source, license, commercial-use permission, supported languages/scripts, model files, size, and Android runtime compatibility.
+   - Compare viable on-device runtimes and choose a technically defensible candidate only when evidence supports the choice. If a real-device benchmark or user approval is essential, present the evidence and mark the choice as blocked rather than guessing.
+   - Implement the real Android on-device speech engine behind the existing abstraction, including lifecycle, microphone permission flow, listening/processing/error states, cancellation, resource cleanup, and clear model-unavailable behavior.
+   - Implement the approved local model acquisition/loading strategy. If download-on-first-use is chosen, implement visible progress, pause/cancel/retry, checksum validation, storage checks, failure recovery, and no silent downloads. If bundled delivery is chosen, document the resulting app-size implications.
+   - Do not add model binaries to Git history unless the user explicitly approves that storage strategy. Record exact model version, trusted source, license, filenames, and SHA-256 metadata.
+   - Do not claim offline recognition works until the model is loaded and airplane-mode recognition has been demonstrated on a real device.
+
+2. **Voice-to-bill behavior**
+   - Audit Urdu and Hindi number parsing, number normalization, decimal quantities, units, prices, mixed-language item names, and common shop phrases.
+   - Ensure ambiguous per-unit versus line-total prices always require explicit user selection.
+   - Ensure incomplete or low-confidence recognition never silently creates invented values.
+   - Connect recognized text to an editable review flow before it changes the bill.
+   - Add meaningful parser and billing tests for normal, malformed, ambiguous, decimal, and mixed-language examples.
+
+3. **Manual billing, data, and history**
+   - Audit all UI actions for real behavior rather than decorative placeholders.
+   - Verify decimal-safe arithmetic, discounts, received amount, underpayment, overpayment/change, and rounding policy.
+   - Audit Room schema, transactions, migrations, persistence, search, edit, duplicate, delete confirmation, and app-restart behavior.
+   - Ensure manual billing remains fully usable without a speech model and without internet.
+
+4. **Exports and sharing**
+   - Audit PDF, Print Framework, Sharesheet, CSV, and genuine XLSX implementation.
+   - Check encoding, Urdu RTL/Hindi LTR rendering, numeric cells, CSV quoting, paging, content URIs/FileProvider, and user-controlled export destinations.
+   - Do not label a non-XLSX file as XLSX or leave export buttons inert.
+
+5. **UI, localization, accessibility, privacy, and security**
+   - Compare the implemented Compose screens with the approved three-screen specification in this document.
+   - Audit Urdu RTL and Hindi/English LTR, language switching, font scaling, keyboard behavior, scrolling, screen-reader labels, touch targets, empty/loading/error/model-unavailable states.
+   - Audit manifest permissions, dependencies, microphone behavior, local data handling, model-download behavior, exported files, and repository secrets.
+   - Update privacy documentation to describe actual behavior. Do not publish unsupported privacy claims.
+   - Preserve the approved design; do not ask the user to approve it again.
+
+6. **Project and release readiness**
+   - Review Gradle configuration and dependency compatibility through source/configuration inspection.
+   - Keep application ID `com.awisogera.voicecalculator` as the proposed ID unless a verified conflict requires reporting it to the user. Do not silently change it.
+   - The private Play Console application-ID registration check remains a release gate and must be verified before public release; do not claim it has been checked without evidence.
+   - Prepare and maintain the Urdu device acceptance checklist and model test plan.
+   - Review README.md and MASTER_COMMAND.md for consistency at each substantial milestone.
+
+### 19.3 Authorization boundaries remain in force
+
+This continuation mandate does NOT authorize builds or release operations. Until the user separately authorizes them:
+
+- Do not run Android builds, compilation, Gradle assemble/package/install tasks, or tests that compile the project.
+- Do not generate APK, AAB, AAR, or any other binary artifact.
+- Do not sign, install, upload, publish, or release the app.
+- Do not trigger build-producing GitHub Actions workflows.
+- Static source review, documentation work, and non-build repository inspection may continue.
+- Physical-device testing must be performed by the user. Prepare precise step-by-step instructions and record user-provided results; never claim to have tested the user's phone yourself.
+
+When source work is exhausted, provide a precise list of remaining externally gated steps and request only the specific authorization or evidence needed to proceed. The app must not be described as fully complete until required build and real-device acceptance evidence exists.
+
+### 19.4 Mandatory Git workflow for every milestone
+
+- Use the existing public repository and the existing `main` branch only.
+- Never create another local or remote branch, never create a pull request, and never force-push.
+- Before and after each substantial session, verify the remote branch list. The expected list is exactly `main`.
+- Fetch the latest file before editing. Preserve all earlier content in this master command; append or carefully amend sections without deleting previous requirements.
+- Push each coherent milestone directly to `main`, then fetch the changed file and verify the resulting commit and content.
+- If an unexpected branch, conflicting commit, missing permission, or tool limitation is found, stop the affected operation and report it accurately.
+
+### 19.5 Short operating rule
+
+Read MASTER_COMMAND.md first; inspect the current main branch; continue the highest-priority unfinished source task; review and push only verified changes to main; update evidence-based progress; repeat until all source work is complete. Preserve every existing restriction. Never claim builds, model operation, or device tests without evidence.
+
+**This section was added at the user's explicit request on 11 December 2026.**

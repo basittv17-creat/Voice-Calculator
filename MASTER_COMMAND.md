@@ -760,7 +760,7 @@ Do not present estimated percentages as precise measurements. Label them as weig
 
 ### 18.7 Current evidence and progress
 
-**11 December 2026 source milestone:** **74% overall**, **81% across workstreams B–H**, and **0% mobile acceptance**. These are weighted estimates based on source review. The 5% baseline in section 18.2 is retained as a historical snapshot.
+**11 December 2026 source milestone:** **81% overall**, **89% across workstreams B–H**, and **0% mobile acceptance**. These are weighted estimates based on source review. The 5% baseline in section 18.2 is retained as a historical snapshot.
 
 | Workstream | Evidenced completion | Weighted points | Source evidence | Remaining verification or implementation |
 |---|---:|---:|---|---|
@@ -768,12 +768,14 @@ Do not present estimated percentages as precise measurements. Label them as weig
 | B. Android foundation | 100% | 10 | [Gradle configuration](app/build.gradle.kts), [manifest](app/src/main/AndroidManifest.xml), [Compose design](app/src/main/java/com/awisogera/voicecalculator/ui/BillDesign.kt) | Authorized build and device rendering |
 | C. Manual billing | 100% | 15 | [Bill domain](app/src/main/java/com/awisogera/voicecalculator/domain/Bill.kt) and [Compose screens](app/src/main/java/com/awisogera/voicecalculator/ui/) | Run arithmetic tests and interact with the editor on device |
 | D. Room and history | 100% | 10 | [Room schema and DAO](app/src/main/java/com/awisogera/voicecalculator/data/BillingDatabase.kt), [repository](app/src/main/java/com/awisogera/voicecalculator/data/BillingRepository.kt), and [migration plan](docs/database.md) | Capture the baseline generated schema and verify save/edit/delete across app restarts |
-| E. On-device speech | 25% | 5 | [Engine abstraction and unavailable state](app/src/main/java/com/awisogera/voicecalculator/voice/SpeechRecognition.kt) and [candidate comparison](docs/speech-models.md) | Measure Urdu and Hindi field accuracy and device costs. Select, approve, and integrate a validated runtime and delivery strategy |
+| E. On-device speech | 60% | 12 | [Debug evaluation engine](app/src/evaluation/kotlin/com/awisogera/voicecalculator/voice/LocalEngine.kt), [Engine abstraction and unavailable state](app/src/main/java/com/awisogera/voicecalculator/voice/SpeechRecognition.kt) and [candidate comparison](docs/speech-models.md) | Measure Urdu and Hindi field accuracy and device costs. Select, approve, and integrate a validated runtime and delivery strategy |
 | F. Parser and review | 100% | 15 | [Parser and number lexicon](app/src/main/java/com/awisogera/voicecalculator/voice/), [item review UI](app/src/main/java/com/awisogera/voicecalculator/ui/ItemAndVoice.kt), and [test source](app/src/test/) | Verify the spoken and typed review flows on device |
 | G. Exports | 100% | 10 | [PDF, print, CSV, XLSX and Sharesheet sources](app/src/main/java/com/awisogera/voicecalculator/export/) | Open exports and verify print layout, paging, and language rendering on device |
 | H. Accessibility, localization, and privacy | 80% | 4 | [Central UI labels](app/src/main/java/com/awisogera/voicecalculator/ui/UiText.kt), [Compose design](app/src/main/java/com/awisogera/voicecalculator/ui/BillDesign.kt), and [privacy audit](docs/privacy.md) | Verify real-device TalkBack and scaling, validate merged manifest and library behavior, then prepare the release privacy policy |
 | I. Real-device acceptance | 0% | 0 | [Pakistani Urdu device checklist](docs/device-checklist.md) is ready for later testing | Build and user-device acceptance await separate authorization |
-| **Total** | | **74 / 100** | | |
+| **Total** | | **81 / 100** | | |
+
+The earlier 74% snapshot preceded the local speech evaluation source. The new 81 points include 12 of 20 speech points for research, pack verification configuration, capture and inference source. Source workstreams B–H account for 76 of 85 points.
 
 Speech model status: candidate model sources, publisher benchmarks, license terms, and pinned native-weight metadata reviewed. Production selection, integration, delivery, model loading, and airplane-mode recognition are pending. No model files are tracked. The app exposes text-based review while model status is unavailable.
 

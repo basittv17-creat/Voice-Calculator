@@ -88,7 +88,7 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
         }
         viewModelScope.launch {
             repository.settings.catch { notice = Notice.IO_ERROR }.collect {
-                settings = it
+                settings = withModel(it)
                 if (draft.savedId == null && !hasUnsavedDraft) draft = draft.copy(currency = it.currency)
             }
         }
@@ -96,7 +96,7 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
 
     fun open(destination: Screen) {
         if (busy) return
-        if (screen == Screen.VOICE && destination != Screen.ITEM) cancelVoice()
+        if (screen == Screen.VOICE) cancelVoice()
         screen = destination
     }
 
@@ -204,10 +204,15 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
         notice = Notice.DELETED
     }
 
+    private fun withModel(value: Settings) = value.copy(
+        speechModel = if (speech.isReady(value.language)) "Shruti · ${value.language.tag} · 77a3b4cd" else null,
+        speechStatus = speech.status(value.language)
+    )
+
     fun writeSettings(value: Settings) = write {
-        repository.writeSettings(value)
+        repository.writeSettings(withModel(value))
         if (settings.language != value.language) cancelVoice()
-        settings = value
+        settings = withModel(value)
     }
 
     fun document(): BillDocument? {
@@ -224,7 +229,7 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
     }
 
     fun voiceAction(permissionGranted: Boolean, requestPermission: () -> Unit) {
-        if (voiceJob?.isActive == true || voiceState == VoiceInputState.RequestingPermission) return
+        if (screen != Screen.VOICE || voiceJob?.isActive == true || voiceState == VoiceInputState.RequestingPermission) return
         when {
             !speech.isReady(settings.language) -> voiceState = VoiceInputState.ModelUnavailable
             permissionGranted -> startVoice()
@@ -267,6 +272,7 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
         voiceJob = viewModelScope.launch {
             try {
                 val result = speech.transcribe(language) { voiceState = VoiceInputState.Processing }
+                if (result.language != language || result.text.length > 1500) error("Invalid transcript")
                 updateTranscript(result.text)
                 val candidates = reviewText()
                 voiceState = if (candidates.isEmpty() || candidates.any {

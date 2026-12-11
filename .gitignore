@@ -46,3 +46,4 @@ service-account*.json
 *.tflite
 *.bin
 *.so
+/app/local-speech/

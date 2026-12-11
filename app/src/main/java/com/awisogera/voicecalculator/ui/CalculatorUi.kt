@@ -347,6 +347,7 @@ private fun Preferences(model: BillViewModel) {
         }
         Section(language.text(Label.SPEECH_MODEL))
         Text(settings.speechModel ?: language.voiceState(VoiceInputState.ModelUnavailable))
+        if (settings.speechModel != null) Text(language.text(Label.EVALUATION))
         OutlinedButton(onClick = { model.open(Screen.VOICE) }) {
             Text(language.text(Label.VOICE_TEST))
         }

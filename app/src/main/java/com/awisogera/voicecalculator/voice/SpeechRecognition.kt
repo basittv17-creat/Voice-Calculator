@@ -30,8 +30,8 @@ object UnavailableSpeechEngine : SpeechRecognitionEngine {
 }
 
 class SpeechRecognitionRepository(private val engine: SpeechRecognitionEngine) {
-    fun status(language: Language): SpeechModelStatus? =
-        if (isReady(language)) null else SpeechModelStatus.UNAVAILABLE
+    fun status(language: Language): SpeechModelStatus =
+        if (isReady(language)) SpeechModelStatus.EVALUATION else SpeechModelStatus.UNAVAILABLE
 
     fun isReady(language: Language) = engine.isReady(language)
 

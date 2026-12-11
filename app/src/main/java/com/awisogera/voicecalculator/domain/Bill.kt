@@ -28,7 +28,7 @@ data class Settings(
     val speechStatus: SpeechModelStatus = SpeechModelStatus.UNAVAILABLE
 )
 
-enum class SpeechModelStatus { UNAVAILABLE }
+enum class SpeechModelStatus { UNAVAILABLE, EVALUATION }
 
 data class Item(
     val id: String = UUID.randomUUID().toString(),

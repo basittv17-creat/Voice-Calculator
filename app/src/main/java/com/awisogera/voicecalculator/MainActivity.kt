@@ -40,7 +40,9 @@ class MainActivity : ComponentActivity() {
         }
     }
     private val microphone = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
-        model.microphoneResult(it)
+        if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
+            model.microphoneResult(it)
+        } else model.cancelVoice()
     }
     private val destination = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val export = model.pendingExport

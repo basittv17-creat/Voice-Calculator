@@ -1,0 +1,133 @@
+package com.awisogera.voicecalculator.voice
+
+import android.annotation.SuppressLint
+import android.content.res.AssetManager
+import android.media.AudioFormat
+import android.media.AudioRecord
+import android.media.MediaRecorder
+import android.os.Build
+import com.awisogera.voicecalculator.BuildConfig
+import com.awisogera.voicecalculator.domain.Language
+import com.k2fsa.sherpa.onnx.OfflineModelConfig
+import com.k2fsa.sherpa.onnx.OfflineMoonshineModelConfig
+import com.k2fsa.sherpa.onnx.OfflineRecognizer
+import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
+import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlin.math.abs
+
+fun localEngine(assets: AssetManager): SpeechRecognitionEngine =
+    if (BuildConfig.DEBUG) LocalEngine(assets) else UnavailableSpeechEngine
+
+private const val RATE = 16000
+private const val FRAME = RATE / 50
+private const val MAX_FRAMES = 15 * 50
+
+private class LocalEngine(private val assets: AssetManager) : SpeechRecognitionEngine {
+    private val session = Mutex()
+    private val folders = mapOf(Language.URDU to "models/ur", Language.HINDI to "models/hi")
+    private val supported = folders.filterValues { dir ->
+        val names = runCatching { assets.list(dir)?.toSet() }.getOrNull().orEmpty()
+        "arm64-v8a" in Build.SUPPORTED_ABIS && android.os.Process.is64Bit() &&
+            names.containsAll(listOf("preprocess.onnx", "encode.onnx", "uncached_decode.onnx",
+                "cached_decode.onnx", "tokens.txt"))
+    }
+
+    override fun isReady(language: Language) = language in supported
+
+    override suspend fun transcribe(language: Language, onProcessing: () -> Unit) = session.withLock {
+        val folder = supported.getValue(language)
+        val audio = withContext(Dispatchers.IO) { capture() }
+        currentCoroutineContext().ensureActive()
+        onProcessing()
+        try {
+            val text = withContext(Dispatchers.Default) { decode(folder, audio) }
+            TranscriptionResult(text, language)
+        } catch (failure: LinkageError) {
+            throw IllegalStateException("Speech runtime unavailable", failure)
+        } finally {
+            audio.fill(0f)
+        }
+    }
+
+    // One short shop phrase. Non-blocking reads let lifecycle cancellation release the mic.
+    @SuppressLint("MissingPermission")
+    private suspend fun capture(): FloatArray {
+        val channel = AudioFormat.CHANNEL_IN_MONO
+        val encoding = AudioFormat.ENCODING_PCM_16BIT
+        val minimum = AudioRecord.getMinBufferSize(RATE, channel, encoding)
+        require(minimum > 0)
+        val recorder = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, RATE, channel,
+            encoding, maxOf(minimum, FRAME * 16))
+        val samples = ShortArray(FRAME * MAX_FRAMES)
+        try {
+            check(recorder.state == AudioRecord.STATE_INITIALIZED)
+            currentCoroutineContext().ensureActive()
+            recorder.startRecording()
+            check(recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING)
+            var offset = 0
+            var speechFrames = 0
+            var quietFrames = 0
+            withTimeoutOrNull(17000L) {
+                while (offset < samples.size) {
+                    ensureActive()
+                    val count = recorder.read(samples, offset, FRAME - offset % FRAME, AudioRecord.READ_NON_BLOCKING)
+                    check(count >= 0)
+                    if (count == 0) {
+                        delay(8)
+                        continue
+                    }
+                    offset += count
+                    if (offset % FRAME != 0) continue
+                    var energy = 0
+                    for (i in offset - FRAME until offset) energy += abs(samples[i].toInt())
+                    if (energy > 220 * FRAME) {
+                        speechFrames++
+                        quietFrames = 0
+                    } else quietFrames++
+                    if (speechFrames >= 8 && quietFrames >= 60) break
+                    if (speechFrames < 8 && offset >= RATE * 6) break
+                }
+                true
+            } ?: error("Audio input stalled")
+            check(speechFrames >= 8)
+            return FloatArray(offset) { samples[it] / 32768f }
+        } finally {
+            try {
+                if (recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING) recorder.stop()
+            } finally {
+                recorder.release()
+                samples.fill(0)
+            }
+        }
+    }
+
+    private suspend fun decode(folder: String, samples: FloatArray): String {
+        val model = OfflineModelConfig(
+            moonshine = OfflineMoonshineModelConfig(
+                preprocessor = "$folder/preprocess.onnx",
+                encoder = "$folder/encode.onnx",
+                uncachedDecoder = "$folder/uncached_decode.onnx",
+                cachedDecoder = "$folder/cached_decode.onnx"
+            ),
+            tokens = "$folder/tokens.txt",
+            numThreads = 2
+        )
+        val recognizer = OfflineRecognizer(assetManager = assets, config = OfflineRecognizerConfig(modelConfig = model))
+        try {
+            currentCoroutineContext().ensureActive()
+            val stream = recognizer.createStream()
+            try {
+                stream.acceptWaveform(samples, RATE)
+                recognizer.decode(stream)
+                currentCoroutineContext().ensureActive()
+                return recognizer.getResult(stream).text.trim().also { check(it.isNotEmpty()) }
+            } finally {
+                stream.release()
+            }
+        } finally {
+            recognizer.release()
+        }
+    }
+}

@@ -1,8 +1,43 @@
+import java.security.MessageDigest
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.devtools.ksp")
     id("androidx.room")
+}
+
+// Opt-in, offline evaluation only. Local assets never enter the normal app.
+val evaluateSpeech = providers.gradleProperty("evaluateSpeech").orNull == "true"
+val speechRoot = file("local-speech")
+val runtime = speechRoot.resolve("sherpa-onnx-2.0.1.aar")
+
+fun verifySpeechFile(input: File, expected: String) {
+    val digest = MessageDigest.getInstance("SHA-256")
+    input.inputStream().buffered().use { stream ->
+        val buffer = ByteArray(65536)
+        while (true) {
+            val count = stream.read(buffer)
+            if (count < 0) break
+            digest.update(buffer, 0, count)
+        }
+    }
+    check(digest.digest().joinToString("") { "%02x".format(it) } == expected) {
+        "Speech file integrity check failed for ${input.name}"
+    }
+}
+
+if (evaluateSpeech) {
+    verifySpeechFile(runtime, "a8d09d1d32f3eb8520482c6d3d43fae674681c5b050385967c70a3c2c9bf0ee7")
+    val assets = speechRoot.resolve("assets")
+    val listed = file("speech-files.sha256").readLines().map { line ->
+        val (hash, size, relative) = line.split("  ")
+        val input = assets.resolve(relative)
+        check(input.isFile && input.length() == size.toLong()) { "Missing or incomplete $relative" }
+        verifySpeechFile(input, hash)
+        input
+    }
+    check(listed.size == 10 && assets.walkTopDown().filter { it.isFile }.toSet() == listed.toSet())
 }
 
 android {
@@ -15,6 +50,11 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "1.0"
+    }
+
+    if (evaluateSpeech) {
+        sourceSets.getByName("main").assets.srcDir(speechRoot.resolve("assets"))
+        androidResources { noCompress += "onnx" }
     }
 
     buildFeatures {
@@ -30,6 +70,9 @@ android {
 
 kotlin {
     jvmToolchain(17)
+    sourceSets.getByName("main").kotlin.srcDir(
+        if (evaluateSpeech) "src/evaluation/kotlin" else "src/standard/kotlin"
+    )
 }
 
 room {
@@ -37,6 +80,7 @@ room {
 }
 
 dependencies {
+    if (evaluateSpeech) implementation(files(runtime))
     implementation(platform("androidx.compose:compose-bom:2025.10.01"))
     implementation("androidx.compose.material3:material3")
     implementation("androidx.activity:activity-compose:1.11.0")

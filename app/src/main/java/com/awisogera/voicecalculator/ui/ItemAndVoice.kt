@@ -133,7 +133,8 @@ internal fun VoiceScreen(model: BillViewModel, onMicrophone: () -> Unit) {
 
     Form {
         Panel(mint) {
-            Button(onClick = onMicrophone, enabled = !active && state != VoiceInputState.RequestingPermission,
+            if (ready) Text(language.text(Label.EVALUATION))
+            Button(onClick = onMicrophone, enabled = ready && !active && state != VoiceInputState.RequestingPermission,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 62.dp)) {
                 MicrophoneIcon()
                 Spacer(Modifier.width(8.dp))

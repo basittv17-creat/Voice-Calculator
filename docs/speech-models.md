@@ -1,6 +1,6 @@
 # On-device speech model evaluation
 
-Status on 11 December 2026: candidates researched, production model unselected. The current source wires an unavailable engine through `SpeechRecognitionEngine` and `SpeechRecognitionRepository`. The microphone path checks model readiness before requesting permission. The text review path accepts manual transcript entry. Device runs, recognition measurements, and model downloads are still pending.
+Status on 11 December 2026: candidates researched, production model unselected. The standard source wires an unavailable engine through `SpeechRecognitionEngine` and `SpeechRecognitionRepository`. The microphone path checks model readiness before requesting permission. The text review path accepts manual transcript entry. Device runs, recognition measurements, and model downloads are still pending.
 
 ## Candidate comparison
 
@@ -26,3 +26,12 @@ The SHA-256 values below are the upstream Git LFS object IDs listed by the publi
 Start the device comparison with the official Shruti native weights and the sherpa-onnx Android route. Evaluate the gated IndicConformer variants only if licensing and packaging permit it. Use the [device checklist](device-checklist.md) and record exact field accuracy, language/script retention, timing, memory, supported architectures, and permission lifecycle before approval. Production integration requires an engine that keeps all PCM capture and inference on the device and releases recording immediately on cancellation.
 
 Bundling avoids first-use connectivity after installation, at the cost of around 59 MB for both native weights, plus the runtime, before package compression. An opt-in install keeps the app smaller and needs an initial download or a local-file source. A production delivery mechanism is undecided until model validation and approval. For any approved download, show license, version, file size, disk-space check, progress and pause/cancel/retry controls. Validate a pinned checksum before atomically installing in private storage. Reopening the basic bill features must work in airplane mode with model files absent.
+
+
+## Local Android evaluation source
+
+The debug evaluation path uses the [publisher’s Android sample API](https://github.com/udgamlabs/shruti/tree/main/onnx/samples/android) and [sherpa-onnx v2.0.1](https://github.com/k2-fsa/sherpa-onnx/releases/tag/v2.0.1) Moonshine on a 64-bit ARM process. The runtime and [model pack revision 77a3b4cd](https://huggingface.co/udgamlabs/Shruti-ONNX/tree/77a3b4cdb7e3c80e7ba4dc814853c8474788df97) declare Apache-2.0. This permits commercial use subject to its conditions. Retain the license, upstream [NOTICE](https://huggingface.co/udgamlabs/Shruti-ONNX/blob/77a3b4cdb7e3c80e7ba4dc814853c8474788df97/NOTICE), change notices and audit the runtime’s bundled components before distribution.
+
+For a future authorized device evaluation, place the publisher release file `sherpa-onnx-2.0.1.aar` under ignored `app/local-speech/`. Its expected SHA-256 is `a8d09d1d32f3eb8520482c6d3d43fae674681c5b050385967c70a3c2c9bf0ee7` from the sample dependency script. Map the pinned revision’s `hi/sherpa-onnx/` and `ur/sherpa-onnx/` into `app/local-speech/assets/models/hi/` and `app/local-speech/assets/models/ur/`. The [ten file names, byte counts and expected hashes](../app/speech-files.sha256) come from the upstream [manifest](https://huggingface.co/udgamlabs/Shruti-ONNX/blob/77a3b4cdb7e3c80e7ba4dc814853c8474788df97/MANIFEST.json). The two packs add about 107 MB before packaging plus the runtime. No files were downloaded for inference or executed.
+
+The optional Gradle property `evaluateSpeech=true` enables local file validation and bundled assets. Leave it unset outside a private debug evaluation. The debug engine captures 16 kHz mono PCM in memory for one phrase, stops after sustained quiet or 15 seconds and decodes on a worker thread. The energy threshold needs shop-noise calibration. Cancellation discards late inference results. Native decoding can finish before cleanup. A model pack can switch between its own language and English. No production delivery strategy is approved or model performance verified.

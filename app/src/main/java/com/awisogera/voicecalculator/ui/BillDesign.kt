@@ -157,7 +157,7 @@ internal fun VoiceInputButton(model: BillViewModel, onMicrophone: () -> Unit) {
                 FilledIconButton(
                     onClick = {
                         model.open(Screen.VOICE)
-                        onMicrophone()
+                        if (!available) onMicrophone()
                     },
                     modifier = Modifier.size(100.dp).semantics { contentDescription = label },
                     enabled = enabled,

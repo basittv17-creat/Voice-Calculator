@@ -5,11 +5,11 @@ import androidx.room.Room
 import com.awisogera.voicecalculator.data.BillingDatabase
 import com.awisogera.voicecalculator.data.BillingRepository
 import com.awisogera.voicecalculator.voice.SpeechRecognitionRepository
-import com.awisogera.voicecalculator.voice.UnavailableSpeechEngine
+import com.awisogera.voicecalculator.voice.localEngine
 
 class VoiceCalculatorApp : Application() {
     val bills by lazy {
         BillingRepository(Room.databaseBuilder(this, BillingDatabase::class.java, "bills.db").build())
     }
-    val speech by lazy { SpeechRecognitionRepository(UnavailableSpeechEngine) }
+    val speech by lazy { SpeechRecognitionRepository(localEngine(assets)) }
 }

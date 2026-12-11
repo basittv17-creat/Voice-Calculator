@@ -512,3 +512,125 @@ Use official/current documentation and verify versions at implementation time:
 - Shruti Urdu model notes: https://udgamlabs.com/models/shruti/urdu
 
 **End of authoritative master command.**
+
+---
+
+## 10A. APPROVED VISUAL MOCKUP — IMPLEMENT IN KOTLIN/COMPOSE, NOT AS A PNG
+
+The user has approved the three-screen visual direction shown in the conversation and specifically wants the app to look as close as reasonably possible to that design. The mockup is a visual specification only. Do not depend on, embed, or require the generated PNG/JPG to reproduce the UI. Recreate the interface with native Jetpack Compose components, text, shapes, icons, and Material 3.
+
+### Overall visual identity
+
+- App display name: **Voice Calculator**
+- Urdu subtitle: **بول کر حساب**
+- Visual style: modern, simple, shopkeeper-friendly bill calculator.
+- Primary color: deep teal / dark green, approximately #004F50 or a visually close accessible shade.
+- Main action green: approximately #00A878.
+- Pale mint surface: approximately #D8F3EB.
+- Page background: warm off-white / very light grey, approximately #F7F8F7.
+- Main text: near-black / charcoal.
+- Secondary text and dividers: neutral grey.
+- Use rounded cards and controls, subtle elevation only where useful, and clear spacing.
+- Use vector/Material icons or Compose-drawn shapes. Do not add raster images for buttons, tables, microphone, navigation, or other UI elements.
+- Use proper Urdu-capable fonts available on Android or bundled only if licensing and app-size impact are acceptable. Do not assume every device has the same Urdu font rendering.
+
+### Screen 1 — Home / Voice entry (first phone in the approved mockup)
+
+Recreate this composition:
+
+1. Deep teal top app bar.
+   - Menu/navigation icon at the left edge according to current layout direction.
+   - Center/primary title: Voice Calculator.
+   - Subtitle beneath: بول کر حساب.
+   - Rounded language selector at the opposite side, default اردو, with Hindi available.
+2. Large circular green microphone button centered in the upper content area.
+   - White microphone vector icon.
+   - Soft mint circular rings around the button.
+   - Make it a real accessible button with listening, processing, success, and error states.
+3. Pale mint rounded instruction panel:
+   - Urdu: بول کر آئٹم شامل کریں
+   - Example helper text: مثلاً: آلو، دو کلو، فی کلو 120 روپے
+   - Hindi equivalent when Hindi is selected.
+4. Current bill table in a white rounded card.
+   - RTL Urdu column order: آئٹم | مقدار | ریٹ | کل
+   - Each row shows item, quantity/unit, rate or price mode, and line total.
+   - Edit/delete controls must be functional and accessible.
+   - On narrow screens, allow horizontal scrolling or switch to stacked rows without clipping values.
+5. Large deep teal total strip near the bottom:
+   - Label: کل رقم
+   - Prominent amount, e.g. Rs 460.
+6. Bottom navigation with three clear destinations:
+   - ہوم (Home)
+   - بلز (Bills / History)
+   - سیٹنگز (Settings)
+   - Use vector icons and a mint/green active indicator.
+
+### Screen 2 — New bill / edit bill (second phone in the approved mockup)
+
+1. Deep teal top bar with back arrow, title نیا بل, and save icon button.
+2. Main editable bill table with clear headers:
+   - آئٹم, مقدار, ریٹ, کل
+   - Rows should use readable Urdu text and right-to-left alignment.
+   - Example rows can be آلو, دودھ, انڈے, with quantities/units and amounts.
+   - A pencil/edit action opens a proper edit form or inline editor.
+3. Wide outlined mint/teal action:
+   - + آئٹم شامل کریں
+4. Light grey/mint calculation card:
+   - سب ٹوٹل
+   - ڈسکاؤنٹ
+   - Discount input that can be edited.
+5. Strong teal total strip:
+   - حتمی رقم
+   - Large bold amount.
+6. Support keyboard resizing and scrolling so the save button and last rows are never hidden behind the keyboard.
+
+### Screen 3 — Bill summary / receipt (third phone in the approved mockup)
+
+1. Deep teal top bar with back arrow, title بل کا خلاصہ, and share icon.
+2. White receipt-style card with a subtle paper edge / receipt treatment built using Compose shapes, not an image.
+3. Receipt heading: آپ کا بل
+4. Bill number and date, using actual stored bill data rather than fixed mock values.
+5. Item table with item, quantity, rate, and total columns.
+6. Summary rows:
+   - سب ٹوٹل
+   - ڈسکاؤنٹ
+   - کل قابل ادائیگی
+   - وصول شدہ رقم
+   - بقایا رقم OR واپس کرنے ہیں, depending on whether the customer underpaid or overpaid.
+7. Bottom action row with three prominent buttons:
+   - محفوظ کریں (Save)
+   - PDF
+   - شیئر کریں (Share)
+   - These must execute real actions; do not create decorative/inert controls.
+
+### Responsive and localization rules
+
+- The mockup is a three-phone presentation, not a fixed device size. Implement responsive layouts for common Android phone widths and font scales.
+- Urdu must use RTL layout and correct alignment; Hindi and English must use LTR layout.
+- Do not hardcode the example amounts, bill number, date, or item names as actual bill data. They are illustrative preview content only.
+- Format Pakistani Rupees consistently. Avoid awkward mixing of Urdu digits and Latin digits unless the user selects a number-format preference.
+- Ensure table columns remain readable at larger accessibility font sizes.
+- Keep controls comfortably tappable and label icon-only buttons for TalkBack.
+- Add loading, empty, error, and model-not-installed states that fit the same visual language.
+
+### Required Compose implementation approach
+
+- Create reusable composables for VoiceCalculatorTopBar, LanguageSelector, VoiceInputButton, BillItemsTable, BillItemRow, GrandTotalCard, BillSummaryCard, and BottomNavigationBar (names may be adjusted to match the architecture).
+- Define theme colors and typography centrally in a Compose Material 3 theme.
+- Use CompositionLocal / layout direction or an equivalent explicit locale-aware strategy for RTL/LTR. Verify Urdu layout at runtime later when build/device testing is authorized.
+- Keep all labels in string resources or a maintainable localization structure; do not scatter hard-coded UI strings across screen files.
+- Use LazyColumn or other appropriate scrolling layouts for item lists. Avoid nesting scroll containers without a clear reason.
+- Keep calculations and state out of visual composables; UI should observe state from ViewModels/use cases.
+- Implement previews only as source-code previews. The actual application must render from Compose code.
+
+### Design acceptance criteria
+
+- [ ] Home screen visually follows the first approved phone: teal header, language selector, large green mic, mint instruction panel, editable rows, prominent total, bottom navigation.
+- [ ] New bill screen visually follows the second approved phone: teal header, editable item table, add-item action, discount/subtotal card, prominent final total.
+- [ ] Receipt screen visually follows the third approved phone: receipt-style card, bill metadata, item table, payment summary, save/PDF/share actions.
+- [ ] All visible controls are functional, not just decorative.
+- [ ] No PNG/JPG mockup is required for the interface; the design is recreated with native Kotlin/Compose code.
+- [ ] Urdu RTL and Hindi/English LTR layouts are handled deliberately.
+- [ ] Responsive behavior, accessibility labels, keyboard behavior, and font scaling are considered.
+
+**Approval note:** The user has explicitly asked that the approved visual mockup be recreated in code and that these design requirements be added to this master command. Treat this visual direction as approved; do not ask the user to approve the same design again. If a genuinely new or materially different design direction is proposed, show it to the user before replacing the approved direction.

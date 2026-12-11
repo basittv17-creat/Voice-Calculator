@@ -41,6 +41,16 @@ class BillingTest {
         assertEquals(BillProblem.DISCOUNT_TOO_LARGE, error.problem)
     }
 
+    @Test
+    fun validatesRowsAndRoundsHalfUpAtTheLineBoundary() {
+        val value = item("0.005", "1", UnitType.L, PriceMode.PER_UNIT)
+        assertEquals("0.01", value.lineTotal(Currency.PKR).toPlainString())
+        assertThrows(IllegalArgumentException::class.java) { value.copy(quantity = "0".toBigDecimal()) }
+        assertThrows(IllegalArgumentException::class.java) { value.copy(price = "-1".toBigDecimal()) }
+        assertThrows(IllegalArgumentException::class.java) { value.copy(unit = UnitType.OTHER) }
+        assertThrows(InvalidBill::class.java) { totals(Draft(items = listOf(value), received = "-1")) }
+    }
+
     private fun item(quantity: String, price: String, unit: UnitType, mode: PriceMode) =
         Item(name = "Test", quantity = quantity.toBigDecimal(), unit = unit, mode = mode, price = price.toBigDecimal())
 }

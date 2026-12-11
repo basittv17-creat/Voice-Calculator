@@ -17,7 +17,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
-import java.math.BigDecimal
 import java.util.UUID
 
 enum class Screen { HOME, BILL_EDIT, ITEM, CHECKOUT, HISTORY, SAVED, SETTINGS, VOICE }
@@ -60,11 +59,7 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
     private var draftStartedAt = System.currentTimeMillis()
 
     val calculation by derivedStateOf { runCatching { totals(draft) } }
-    val subtotal by derivedStateOf {
-        draft.items.fold(money(BigDecimal.ZERO, draft.currency)) { sum, item ->
-            sum + item.lineTotal(draft.currency)
-        }
-    }
+    val subtotal by derivedStateOf { com.awasigogera.voicecalculator.domain.subtotal(draft) }
     val canSave get() = draft.items.isNotEmpty() && calculation.isSuccess && !busy
     val canExport get() = !busy && !exportBusy && pendingExport == null &&
         if (screen == Screen.SAVED) selected != null else canSave

@@ -49,12 +49,35 @@ internal object NumberWords {
     private val points = setOf("اعشاریہ", "दशमलव", "point", "decimal")
     private val fractions = mapOf(
         "آدھا" to "0.5", "آدھی" to "0.5", "आधा" to "0.5", "आधी" to "0.5", "half" to "0.5",
+        "چوتھائی" to "0.25", "चौथाई" to "0.25", "quarter" to "0.25",
         "ڈیڑھ" to "1.5", "डेढ़" to "1.5", "ڈھائی" to "2.5", "ढाई" to "2.5"
     )
 
+    private val offsets = mapOf(
+        "ساڑھے" to "0.5", "साढ़े" to "0.5",
+        "سوا" to "0.25", "सवा" to "0.25",
+        "پونے" to "-0.25", "पौने" to "-0.25"
+    )
+
+    private fun fractional(tokens: List<String>, start: Int): SpokenNumber? {
+        val token = tokens[start]
+        var end = start + 1
+        val fraction = fractions[token]?.toBigDecimal() ?: run {
+            val adjustment = offsets[token]?.toBigDecimal() ?: return null
+            val next = tokens.getOrNull(end) ?: return null
+            val base = digits[next]?.toBigDecimal() ?: decimal(next, 0) ?: return null
+            if (base.signum() <= 0) return null
+            end++
+            base + adjustment
+        }
+        val scale = tokens.getOrNull(end)?.let(scales::get)
+        return if (scale == null) SpokenNumber(end, fraction)
+        else SpokenNumber(end + 1, (fraction * scale.toBigDecimal()).stripTrailingZeros())
+    }
+
     fun read(tokens: List<String>, start: Int): SpokenNumber? {
-        val first = tokens.getOrNull(start) ?: return null
-        fractions[first]?.let { return SpokenNumber(start + 1, it.toBigDecimal()) }
+        if (start !in tokens.indices) return null
+        fractional(tokens, start)?.let { return it }
         var cursor = start
         var group = 0L
         var total = 0L

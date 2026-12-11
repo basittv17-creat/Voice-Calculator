@@ -14,7 +14,7 @@ A local-first Android bill calculator for Pakistani Urdu and Hindi. The Kotlin a
 | Android SDK | Minimum 24, compile and target 37 |
 | Application ID and version | `com.awasigogera.voicecalculator`, version code 1, name 1.0 |
 
-The proposed application ID did not resolve to a public Google Play listing when checked on 11 December 2026. Private Play Console registrations still need an owner-side check before a release. The source-only repository includes the Gradle Kotlin DSL configuration. A local installation of Gradle 9.3.1 is required for a future build because the wrapper JAR would be a binary.
+Private Play Console registrations still need an owner-side check before a release. The source-only repository includes the Gradle Kotlin DSL configuration. A local installation of Gradle 9.3.1 is required for a future build because the wrapper JAR would be a binary.
 
 Version references: [AGP](https://developer.android.com/build/releases/agp-9-1-0-release-notes), [Android 17 SDK](https://developer.android.com/about/versions/17/setup-sdk), [Compose compiler](https://developer.android.com/develop/ui/compose/setup-compose-dependencies-and-compiler), [Compose BOM](https://maven.google.com/web/index.html#androidx.compose:compose-bom:2025.10.01), [Room](https://developer.android.com/jetpack/androidx/releases/room), [KSP](https://developer.android.com/build/migrate-to-ksp).
 
@@ -34,3 +34,6 @@ Version references: [AGP](https://developer.android.com/build/releases/agp-9-1-0
 - [Room schema and migration strategy](docs/database.md)
 
 The repository is public. No license for this application's source has been selected. No build, compilation, package generation, signing, or device test has been performed for this source milestone.
+
+
+Shop-phrase review now covers Urdu and Hindi fractional quantities, mixed scripts, malformed groupings, extra amounts and mismatched rate units. Domain validation also guards manual and saved rows. Test cases are source-only. The weighted estimate is unchanged.

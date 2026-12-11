@@ -73,4 +73,32 @@ class BillParserTest {
         assertNull(negative.quantity)
         assertNull(negative.price)
     }
+
+    @Test
+    fun understandsShopFractionsWithoutGuessingUnmarkedRates() {
+        listOf(
+            "چینی ساڑھے تین کلو، فی کلو ڈیڑھ سو روپے" to "3.5",
+            "चीनी पौने चार किलो, प्रति किलो डेढ़ सौ रुपये" to "3.75",
+            "Sugar سوا دو کلو فی کلو 150 روپے" to "2.25"
+        ).forEach { (phrase, quantity) ->
+            val item = BillParser.parse(phrase)
+            assertEquals(quantity, item.quantity?.toPlainString())
+            assertEquals("150", item.price?.toPlainString())
+            assertEquals(PriceMode.PER_UNIT, item.mode)
+        }
+        assertNull(BillParser.parse("مکھن آدھا کلو ۲۵۰ روپے").mode)
+    }
+
+    @Test
+    fun rejectsMalformedOrCompetingAmounts() {
+        listOf("Tea 2 kg total 12.3.4 rupees", "Tea 1/2 kg total 120",
+            "Tea 2 kg total 1,20 rupees", "آلو ۲ کلو کل قیمت ۱۰۰ ۲۰۰ روپے").forEach {
+            val item = BillParser.parse(it)
+            assertTrue(item.conflictingMarkers)
+            assertNull(item.price)
+            assertNull(item.mode)
+        }
+        assertEquals("125000", BillParser.parse("Tea 2 kg total 1,25,000 rupees").price?.toPlainString())
+        assertNull(BillParser.parse("چینی کلو ۱۲۰ روپے").quantity)
+    }
 }

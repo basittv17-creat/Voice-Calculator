@@ -166,7 +166,7 @@ internal fun VoiceScreen(model: BillViewModel, onMicrophone: () -> Unit) {
                 if (fieldsMissing || candidate.mode == null || candidate.conflictingMarkers) {
                     ErrorText(language.text(Label.REVIEW_WARNING))
                 }
-                OutlinedButton(onClick = { model.editItem(candidate = candidate) }) {
+                OutlinedButton(enabled = !active, onClick = { model.editItem(candidate = candidate) }) {
                     Text(language.text(Label.OPEN_CANDIDATE))
                 }
             }

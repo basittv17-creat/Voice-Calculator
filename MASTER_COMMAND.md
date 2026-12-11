@@ -870,3 +870,6 @@ When source work is exhausted, provide a precise list of remaining externally ga
 Read MASTER_COMMAND.md first; inspect the current main branch; continue the highest-priority unfinished source task; review and push only verified changes to main; update evidence-based progress; repeat until all source work is complete. Preserve every existing restriction. Never claim builds, model operation, or device tests without evidence.
 
 **This section was added at the user's explicit request on 11 December 2026.**
+
+
+Shop-phrase review now covers Urdu and Hindi fractional quantities, mixed scripts, malformed groupings, extra amounts and mismatched rate units. Domain validation also guards manual and saved rows. Test cases are source-only. The weighted estimate is unchanged.

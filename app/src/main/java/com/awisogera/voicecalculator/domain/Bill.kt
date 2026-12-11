@@ -40,6 +40,13 @@ data class Item(
     val price: BigDecimal,
     val originalPhrase: String? = null
 ) {
+    init {
+        require(name.isNotBlank() && name.length <= 100)
+        require(quantity.signum() > 0 && decimal(quantity.toPlainString(), 6) != null)
+        require(price.signum() >= 0 && decimal(price.toPlainString(), 2) != null)
+        require(if (unit == UnitType.OTHER) customUnit.isNotBlank() else customUnit.isEmpty())
+    }
+
     fun lineTotal(currency: Currency) = money(
         if (mode == PriceMode.PER_UNIT) quantity.multiply(price) else price, currency
     )
@@ -76,10 +83,13 @@ class InvalidBill(val problem: BillProblem) : IllegalArgumentException(problem.n
 
 fun money(value: BigDecimal, currency: Currency) = value.setScale(currency.scale, RoundingMode.HALF_UP)
 
-fun totals(draft: Draft): Totals {
-    val subtotal = draft.items.fold(money(BigDecimal.ZERO, draft.currency)) { sum, item ->
+fun subtotal(draft: Draft): BigDecimal =
+    draft.items.fold(money(BigDecimal.ZERO, draft.currency)) { sum, item ->
         sum + item.lineTotal(draft.currency)
     }
+
+fun totals(draft: Draft): Totals {
+    val subtotal = subtotal(draft)
     val discount = readMoney(draft.discount, draft.currency, BillProblem.DISCOUNT_FORMAT)
     val received = readMoney(draft.received, draft.currency, BillProblem.PAYMENT_FORMAT)
     if (discount > subtotal) throw InvalidBill(BillProblem.DISCOUNT_TOO_LARGE)

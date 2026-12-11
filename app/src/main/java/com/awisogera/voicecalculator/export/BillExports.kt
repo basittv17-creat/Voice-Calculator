@@ -1,4 +1,4 @@
-package com.awisogera.voicecalculator.export
+package com.awasigogera.voicecalculator.export
 
 import android.content.ClipData
 import android.content.Context

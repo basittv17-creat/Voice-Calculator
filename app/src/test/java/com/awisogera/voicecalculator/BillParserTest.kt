@@ -1,9 +1,9 @@
-package com.awisogera.voicecalculator
+package com.awasigogera.voicecalculator
 
-import com.awisogera.voicecalculator.domain.Currency
-import com.awisogera.voicecalculator.domain.PriceMode
-import com.awisogera.voicecalculator.domain.UnitType
-import com.awisogera.voicecalculator.voice.BillParser
+import com.awasigogera.voicecalculator.domain.Currency
+import com.awasigogera.voicecalculator.domain.PriceMode
+import com.awasigogera.voicecalculator.domain.UnitType
+import com.awasigogera.voicecalculator.voice.BillParser
 import org.junit.Assert.*
 import org.junit.Test
 

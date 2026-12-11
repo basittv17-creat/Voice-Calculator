@@ -1,4 +1,4 @@
-package com.awisogera.voicecalculator.export
+package com.awasigogera.voicecalculator.export
 
 import android.graphics.Canvas
 import android.graphics.Color
@@ -10,7 +10,7 @@ import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextDirectionHeuristics
 import android.text.TextPaint
-import com.awisogera.voicecalculator.domain.Language
+import com.awasigogera.voicecalculator.domain.Language
 import java.io.OutputStream
 
 internal class BillPdf(

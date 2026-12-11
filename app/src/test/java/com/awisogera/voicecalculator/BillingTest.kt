@@ -1,6 +1,6 @@
-package com.awisogera.voicecalculator
+package com.awasigogera.voicecalculator
 
-import com.awisogera.voicecalculator.domain.*
+import com.awasigogera.voicecalculator.domain.*
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows

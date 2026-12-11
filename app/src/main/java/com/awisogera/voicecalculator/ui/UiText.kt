@@ -1,7 +1,7 @@
-package com.awisogera.voicecalculator.ui
+package com.awasigogera.voicecalculator.ui
 
-import com.awisogera.voicecalculator.domain.*
-import com.awisogera.voicecalculator.voice.VoiceInputState
+import com.awasigogera.voicecalculator.domain.*
+import com.awasigogera.voicecalculator.voice.VoiceInputState
 import java.math.BigDecimal
 import java.text.SimpleDateFormat
 import java.util.Date

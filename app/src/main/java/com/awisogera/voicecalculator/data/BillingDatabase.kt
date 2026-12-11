@@ -1,4 +1,4 @@
-package com.awisogera.voicecalculator.data
+package com.awasigogera.voicecalculator.data
 
 import androidx.room.*
 import kotlinx.coroutines.flow.Flow

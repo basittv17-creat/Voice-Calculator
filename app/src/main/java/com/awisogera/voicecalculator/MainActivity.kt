@@ -1,4 +1,4 @@
-package com.awisogera.voicecalculator
+package com.awasigogera.voicecalculator
 
 import android.Manifest
 import android.app.Activity
@@ -18,15 +18,15 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.awisogera.voicecalculator.export.BillExports
-import com.awisogera.voicecalculator.export.BillPrintAdapter
-import com.awisogera.voicecalculator.export.ExportFormat
-import com.awisogera.voicecalculator.ui.BillViewModel
-import com.awisogera.voicecalculator.ui.CalculatorUi
-import com.awisogera.voicecalculator.ui.Notice
-import com.awisogera.voicecalculator.ui.PendingExport
-import com.awisogera.voicecalculator.ui.notice
-import com.awisogera.voicecalculator.ui.pick
+import com.awasigogera.voicecalculator.export.BillExports
+import com.awasigogera.voicecalculator.export.BillPrintAdapter
+import com.awasigogera.voicecalculator.export.ExportFormat
+import com.awasigogera.voicecalculator.ui.BillViewModel
+import com.awasigogera.voicecalculator.ui.CalculatorUi
+import com.awasigogera.voicecalculator.ui.Notice
+import com.awasigogera.voicecalculator.ui.PendingExport
+import com.awasigogera.voicecalculator.ui.notice
+import com.awasigogera.voicecalculator.ui.pick
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 

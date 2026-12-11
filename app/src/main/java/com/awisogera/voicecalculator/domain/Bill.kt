@@ -1,4 +1,4 @@
-package com.awisogera.voicecalculator.domain
+package com.awasigogera.voicecalculator.domain
 
 import java.math.BigDecimal
 import java.math.RoundingMode

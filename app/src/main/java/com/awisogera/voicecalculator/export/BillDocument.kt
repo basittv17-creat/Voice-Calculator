@@ -1,6 +1,6 @@
-package com.awisogera.voicecalculator.export
+package com.awasigogera.voicecalculator.export
 
-import com.awisogera.voicecalculator.domain.*
+import com.awasigogera.voicecalculator.domain.*
 import java.math.BigDecimal
 import java.text.SimpleDateFormat
 import java.util.Date

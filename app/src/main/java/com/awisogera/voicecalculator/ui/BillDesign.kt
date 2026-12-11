@@ -1,6 +1,6 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 
-package com.awisogera.voicecalculator.ui
+package com.awasigogera.voicecalculator.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -28,9 +28,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.awisogera.voicecalculator.domain.*
-import com.awisogera.voicecalculator.export.ExportFormat
-import com.awisogera.voicecalculator.voice.VoiceInputState
+import com.awasigogera.voicecalculator.domain.*
+import com.awasigogera.voicecalculator.export.ExportFormat
+import com.awasigogera.voicecalculator.voice.VoiceInputState
 import java.math.BigDecimal
 
 internal val teal = Color(0xFF004F50)

@@ -1,6 +1,6 @@
-package com.awisogera.voicecalculator.export
+package com.awasigogera.voicecalculator.export
 
-import com.awisogera.voicecalculator.domain.Language
+import com.awasigogera.voicecalculator.domain.Language
 import java.io.OutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream

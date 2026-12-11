@@ -1,4 +1,4 @@
-package com.awisogera.voicecalculator.ui
+package com.awasigogera.voicecalculator.ui
 
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -6,12 +6,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.awisogera.voicecalculator.data.BillConflict
-import com.awisogera.voicecalculator.data.BillingRepository
-import com.awisogera.voicecalculator.domain.*
-import com.awisogera.voicecalculator.export.BillDocument
-import com.awisogera.voicecalculator.export.ExportFormat
-import com.awisogera.voicecalculator.voice.*
+import com.awasigogera.voicecalculator.data.BillConflict
+import com.awasigogera.voicecalculator.data.BillingRepository
+import com.awasigogera.voicecalculator.domain.*
+import com.awasigogera.voicecalculator.export.BillDocument
+import com.awasigogera.voicecalculator.export.ExportFormat
+import com.awasigogera.voicecalculator.voice.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.catch

@@ -1,7 +1,7 @@
-package com.awisogera.voicecalculator.voice
+package com.awasigogera.voicecalculator.voice
 
-import com.awisogera.voicecalculator.domain.Language
-import com.awisogera.voicecalculator.domain.SpeechModelStatus
+import com.awasigogera.voicecalculator.domain.Language
+import com.awasigogera.voicecalculator.domain.SpeechModelStatus
 
 data class TranscriptionResult(val text: String, val language: Language)
 

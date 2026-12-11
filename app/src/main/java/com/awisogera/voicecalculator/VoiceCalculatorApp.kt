@@ -1,11 +1,11 @@
-package com.awisogera.voicecalculator
+package com.awasigogera.voicecalculator
 
 import android.app.Application
 import androidx.room.Room
-import com.awisogera.voicecalculator.data.BillingDatabase
-import com.awisogera.voicecalculator.data.BillingRepository
-import com.awisogera.voicecalculator.voice.SpeechRecognitionRepository
-import com.awisogera.voicecalculator.voice.localEngine
+import com.awasigogera.voicecalculator.data.BillingDatabase
+import com.awasigogera.voicecalculator.data.BillingRepository
+import com.awasigogera.voicecalculator.voice.SpeechRecognitionRepository
+import com.awasigogera.voicecalculator.voice.localEngine
 
 class VoiceCalculatorApp : Application() {
     val bills by lazy {

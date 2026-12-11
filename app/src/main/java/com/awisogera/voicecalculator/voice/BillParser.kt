@@ -1,9 +1,9 @@
-package com.awisogera.voicecalculator.voice
+package com.awasigogera.voicecalculator.voice
 
-import com.awisogera.voicecalculator.domain.Currency
-import com.awisogera.voicecalculator.domain.PriceMode
-import com.awisogera.voicecalculator.domain.UnitType
-import com.awisogera.voicecalculator.domain.normalizeDigits
+import com.awasigogera.voicecalculator.domain.Currency
+import com.awasigogera.voicecalculator.domain.PriceMode
+import com.awasigogera.voicecalculator.domain.UnitType
+import com.awasigogera.voicecalculator.domain.normalizeDigits
 import java.math.BigDecimal
 import java.text.Normalizer
 import java.util.Locale

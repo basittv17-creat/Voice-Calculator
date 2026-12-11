@@ -1,6 +1,6 @@
 @file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 
-package com.awisogera.voicecalculator.ui
+package com.awasigogera.voicecalculator.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
@@ -22,10 +22,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.awisogera.voicecalculator.BuildConfig
-import com.awisogera.voicecalculator.domain.*
-import com.awisogera.voicecalculator.export.ExportFormat
-import com.awisogera.voicecalculator.voice.VoiceInputState
+import com.awasigogera.voicecalculator.BuildConfig
+import com.awasigogera.voicecalculator.domain.*
+import com.awasigogera.voicecalculator.export.ExportFormat
+import com.awasigogera.voicecalculator.voice.VoiceInputState
 
 @Composable
 fun CalculatorUi(

@@ -1,4 +1,4 @@
-package com.awisogera.voicecalculator.voice
+package com.awasigogera.voicecalculator.voice
 
 import android.content.res.AssetManager
 

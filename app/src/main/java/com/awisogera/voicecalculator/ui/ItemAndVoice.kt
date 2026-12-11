@@ -1,4 +1,4 @@
-package com.awisogera.voicecalculator.ui
+package com.awasigogera.voicecalculator.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
@@ -15,8 +15,8 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.awisogera.voicecalculator.domain.*
-import com.awisogera.voicecalculator.voice.VoiceInputState
+import com.awasigogera.voicecalculator.domain.*
+import com.awasigogera.voicecalculator.voice.VoiceInputState
 import java.util.UUID
 
 @Composable

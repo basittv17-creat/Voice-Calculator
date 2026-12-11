@@ -1,4 +1,4 @@
-package com.awisogera.voicecalculator.voice
+package com.awasigogera.voicecalculator.voice
 
 import android.annotation.SuppressLint
 import android.content.res.AssetManager
@@ -7,7 +7,7 @@ import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.os.Build
 import com.awasigogera.voicecalculator.BuildConfig
-import com.awisogera.voicecalculator.domain.Language
+import com.awasigogera.voicecalculator.domain.Language
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
 import com.k2fsa.sherpa.onnx.OfflineMoonshineModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizer

@@ -1,8 +1,8 @@
-package com.awisogera.voicecalculator
+package com.awasigogera.voicecalculator
 
-import com.awisogera.voicecalculator.domain.*
-import com.awisogera.voicecalculator.export.BillDocument
-import com.awisogera.voicecalculator.export.SpreadsheetWriter
+import com.awasigogera.voicecalculator.domain.*
+import com.awasigogera.voicecalculator.export.BillDocument
+import com.awasigogera.voicecalculator.export.SpreadsheetWriter
 import org.junit.Assert.*
 import org.junit.Test
 import java.io.ByteArrayOutputStream

@@ -1,7 +1,7 @@
-package com.awisogera.voicecalculator.data
+package com.awasigogera.voicecalculator.data
 
 import androidx.room.withTransaction
-import com.awisogera.voicecalculator.domain.*
+import com.awasigogera.voicecalculator.domain.*
 import kotlinx.coroutines.flow.map
 import java.util.UUID
 

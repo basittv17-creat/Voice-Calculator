@@ -1,6 +1,6 @@
-package com.awisogera.voicecalculator.voice
+package com.awasigogera.voicecalculator.voice
 
-import com.awisogera.voicecalculator.domain.decimal
+import com.awasigogera.voicecalculator.domain.decimal
 import java.math.BigDecimal
 
 internal data class SpokenNumber(val end: Int, val value: BigDecimal)

@@ -969,3 +969,26 @@ Added VoiceGuide.kt with persisted first-use acknowledgement and reopen action, 
 ### 21.5 Parser follow-up
 
 BillParser.kt now excludes a bare Urdu/Hindi/English price label immediately preceding the detected price from the item name while keeping its mode ambiguous. The tomato regression fixture verifies the item name as well as quantity and price. Source only; tests not executed.
+
+
+---
+
+## 22. OWNER REQUIREMENT — SPOKEN FIRST-LAUNCH TUTORIAL, REPLAY AND PRACTICE (11 December 2026)
+
+Append-only: preserve all previous master instructions and existing app work. Owner specifically approves a friendly, intelligible spoken Urdu/Hindi tutorial on first launch, with Replay and Stop, visible matching example text and calculation. Prefer a small, licensed, bundled narration for guaranteed playback after installation even if no system voice exists; owner authorizes lightweight tutorial audio assets (not model binaries or generated app packages). AI-synthesized narration is acceptable if commercial redistribution rights, provenance, pronunciation, file size and license are checked. Never clone a real person's voice without permission. No cloud speech or paid API required in the app. If recording/download cannot be performed with available tools, disclose it; do not pretend an audio file exists.
+
+### 22.1 Fixed tutorial script (Pakistani Urdu)
+السلام علیکم! وائس کیلکولیٹر میں خوش آمدید۔ بل بنانے کے لیے مائیک کا بٹن دبائیں، اور اس طرح بولیں۔ ٹماٹر ایک کلو، کل قیمت چار سو روپے۔ چینی ایک کلو، کل قیمت دو سو روپے۔ اب اسکرین پر لکھے گئے الفاظ، مقدار اور قیمت چیک کریں۔ دونوں چیزوں کی کل قیمت چھ سو روپے ہے۔ اگر غلطی ہو تو متن درست کریں، یا دوبارہ بولیں۔ حساب درست ہونے کے بعد ہی بل میں شامل کریں۔
+
+Hindi equivalent: नमस्कार! वॉइस कैलकुलेटर में आपका स्वागत है। बिल बनाने के लिए माइक का बटन दबाएँ और इस तरह बोलें। टमाटर एक किलो, कुल कीमत चार सौ रुपये। चीनी एक किलो, कुल कीमत दो सौ रुपये। अब स्क्रीन पर लिखे शब्द, मात्रा और कीमत जाँचें। दोनों चीज़ों की कुल कीमत छह सौ रुपये है। गलती हो तो पाठ सुधारें या फिर से बोलें। हिसाब सही होने के बाद ही बिल में जोड़ें।
+
+Example: tomato 1 kg = PKR 400; sugar 1 kg = PKR 200; total 2 kg and PKR 600. Optional alternative sugar 2 kg at 200 per kg = 400; tomato plus that sugar = 800. Teach explicit full-price vs per-unit wording, never infer a mode from bare “قیمت”. Use Urdu script and Hindi script according to UI language. Tutorial data is a labeled demo, not a real bill, never saved automatically.
+
+### 22.2 Implementation and acceptance
+- First launch: show guide with optional automatic first playback when audio is available; visible replay and stop controls, skip/close, language matching and local acknowledgement. Allow re-opening from voice screen/settings. Do not request microphone permission or block manual billing for tutorial. Stop playback when dismissed or app leaves foreground; no background narration or simultaneous microphone capture.
+- If licensed bundled narration is not yet available, use Android TextToSpeech only with installed voices marked non-network and not marked missing data, select matching Urdu/Hindi locale, never deliberately request online voice or auto-download. Fixed tutorial text only, never send private bills or recognized speech to a system TTS service. Actual engine behavior and offline audio require device verification. Show an honest textual fallback when unavailable; no fake audio or success. Official references: https://developer.android.com/reference/android/speech/tts/TextToSpeech and https://developer.android.com/reference/android/speech/tts/Voice .
+- Add a guided practice session separate from real billing, with raw/partial transcript and editable candidate rows, repeat speech, explicit confirmation of quantity and price, and expected-vs-actual calculation. Keep prior pending text, never duplicate items, and never post tutorial rows automatically. Existing Sections 20–21 remain in force for real multi-item speech, dual models and streaming.
+- Test first launch, audio absent, both languages, replay/stop, background/rotation, mic permission, offline mode, sample bill 600 PKR and correction/re-record. Test bundled narration pronunciation with native Pakistani Urdu/Hindi speaker before distribution.
+
+### 22.3 Source milestone
+Added VoiceGuideNarration.kt using installed non-network Android TTS voices for fixed sample text; first-launch auto-play attempt, replay and stop, lifecycle stop and shutdown, missing-voice fallback. VoiceGuide.kt displays tutorial sample bill, and ItemAndVoice.kt exposes replay guide (disabled during recording/processing/permission request). Manifest queries TTS services without adding INTERNET permission. Updated README, privacy notes and device checklist. No pre-recorded AI audio file has been generated or pushed; bundled verified narration and interactive voice practice remain outstanding, as do real-device tests. No build, package generation, signing, tests requiring compilation or upload. Main only, no new branches, no force push. Keep older instructions intact.

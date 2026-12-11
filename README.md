@@ -46,3 +46,7 @@ The Android source-set configuration selects the standard or evaluation engine u
 ## Section 21 voice review source milestone
 
 A local first-use Urdu/Hindi guide is shown and can be reopened on the voice screen. The editor previews both totals for ambiguous prices. The optional debug evaluation engine tries both installed language packs sequentially on the same audio, with the second transcript available for explicit selection. This is untested source, not streaming or production recognition. Both model binaries and actual device results remain absent; see MASTER_COMMAND.md section 21.
+
+## Section 22 spoken tutorial source
+
+First launch attempts to narrate the fixed Urdu/Hindi tutorial using an already-installed non-network Android TTS voice. Replay and stop controls are available; the guide shows a separate sample bill of PKR 600 and falls back to text if audio is unavailable. No bundled recording yet; device validation and interactive practice are pending. See MASTER_COMMAND.md section 22.

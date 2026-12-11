@@ -9,6 +9,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.LifecycleOwner
 import com.awasigogera.voicecalculator.domain.Language
 
 /** Versioned, local first-use guide. No speech permission or network required. */
@@ -18,7 +19,19 @@ internal fun VoiceGuide(language: Language, requested: Boolean, onDismiss: () ->
     val prefs = remember(context) { context.getSharedPreferences("voice-guide", 0) }
     var firstUse by rememberSaveable { mutableStateOf(!prefs.getBoolean("guide-v1-seen", false)) }
     if (!firstUse && !requested) return
+    val lifecycle = (context as? LifecycleOwner)?.lifecycle
+    var audioState by remember(language) { mutableStateOf(GuideAudioState.LOADING) }
+    var narrator by remember(language) { mutableStateOf<VoiceGuideNarration?>(null) }
+    DisposableEffect(context, language, lifecycle) {
+        val auto = firstUse && !prefs.getBoolean("guide-audio-v1-attempted", false)
+        if (auto) prefs.edit().putBoolean("guide-audio-v1-attempted", true).apply()
+        val player = lifecycle?.let { VoiceGuideNarration(context, it, language, auto) { state -> audioState = state } }
+        narrator = player
+        if (player == null) audioState = GuideAudioState.UNAVAILABLE
+        onDispose { player?.close() }
+    }
     val close = {
+        narrator?.stop()
         prefs.edit().putBoolean("guide-v1-seen", true).apply()
         firstUse = false
         onDismiss()
@@ -29,10 +42,28 @@ internal fun VoiceGuide(language: Language, requested: Boolean, onDismiss: () ->
         text = {
             Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Actions {
+                    OutlinedButton(enabled = audioState == GuideAudioState.READY || audioState == GuideAudioState.PLAYING,
+                        onClick = { narrator?.play() }) {
+                        Text(language.pick("رہنمائی سنیں / دوبارہ سنیں", "निर्देश सुनें / फिर सुनें"))
+                    }
+                    if (audioState == GuideAudioState.PLAYING) TextButton(onClick = { narrator?.stop() }) {
+                        Text(language.pick("آواز بند کریں", "आवाज़ रोकें"))
+                    }
+                }
+                if (audioState == GuideAudioState.LOADING) Text(language.pick("مقامی آواز تلاش کی جا رہی ہے۔", "स्थानीय आवाज़ खोजी जा रही है।"))
+                if (audioState == GuideAudioState.UNAVAILABLE) Text(language.pick("مقامی آواز دستیاب نہیں۔ نیچے تحریری رہنمائی پڑھیں۔", "स्थानीय आवाज़ उपलब्ध नहीं है। नीचे लिखे निर्देश पढ़ें।"))
                 Text(language.pick("۱۔ چیز کا نام، مقدار، اکائی اور قیمت واضح بولیں۔",
                     "१। वस्तु का नाम, मात्रा, इकाई और कीमत स्पष्ट बोलें।"))
                 Text(language.pick("ٹماٹر ایک کلو، کل قیمت چار سو روپے۔",
                     "टमाटर एक किलो, कुल कीमत चार सौ रुपये।"))
+                Text(language.pick("چینی ایک کلو، کل قیمت دو سو روپے۔", "चीनी एक किलो, कुल कीमत दो सौ रुपये।"))
+                Panel(mint) {
+                    Text(language.pick("نمونہ بل — اصل بل میں شامل نہیں ہوگا", "नमूना बिल — वास्तविक बिल में नहीं जुड़ेगा"))
+                    Text(language.pick("ٹماٹر: 1 کلو — 400 روپے", "टमाटर: 1 किलो — 400 रुपये"))
+                    Text(language.pick("چینی: 1 کلو — 200 روپے", "चीनी: 1 किलो — 200 रुपये"))
+                    Text(language.pick("کل: 2 کلو — 600 روپے", "कुल: 2 किलो — 600 रुपये"), style = MaterialTheme.typography.titleMedium)
+                }
                 Text(language.pick("۲۔ کل قیمت اور فی کلو قیمت الگ ہیں۔",
                     "२। कुल कीमत और प्रति किलो कीमत अलग हैं।"))
                 Text(language.pick("آٹا چار کلو، کل قیمت سو روپے = 100 روپے۔",

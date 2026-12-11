@@ -159,7 +159,7 @@ internal fun VoiceScreen(model: BillViewModel, onMicrophone: () -> Unit, onGuide
             }
             Text(language.voiceState(visibleState), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             Text(language.text(Label.PERMISSION_REASON))
-            TextButton(onClick = onGuide) { Text(language.pick("بولنے کا طریقہ", "बोलने का तरीका")) }
+            TextButton(onClick = onGuide, enabled = !active && state != VoiceInputState.RequestingPermission) { Text(language.pick("بولنے کا طریقہ / دوبارہ سنیں", "बोलने का तरीका / फिर सुनें")) }
         }
         Text(language.pick("آپ کے بولے گئے الفاظ — بل میں شامل کرنے سے پہلے دیکھیں", "आपके बोले हुए शब्द — बिल में जोड़ने से पहले जाँचें"), style = MaterialTheme.typography.titleMedium)
         if (active) Text(language.pick("موجودہ انجن ریکارڈنگ کے بعد متن دکھاتا ہے۔", "मौजूदा इंजन रिकॉर्डिंग के बाद शब्द दिखाता है।"))

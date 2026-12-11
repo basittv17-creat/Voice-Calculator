@@ -11,3 +11,7 @@ This is the implementation audit for the source milestone. A release privacy pol
 | Retention | Deleting a bill deletes its Room rows and associated phrases. App-created share-cache directories older than one day are cleaned on a later share. Files deliberately exported, printed, or passed to a recipient remain subject to that destination's handling |
 
 Before release, inspect the permission and provider declarations after dependency resolution. Exercise offline startup, model absence, permission denial and revocation, activity stop, SAF cancellation, Sharesheet grants, and device backup/transfer behavior. Repeat the audit when a production model or new data flow is introduced.
+
+## Tutorial narration
+
+The source uses the installed Android TTS service for fixed, non-personal tutorial text only, selecting a matching language voice marked non-network and not marked missing data. It does not pass user bills or transcripts, request INTERNET, download voices, or record tutorial audio. Playback stops on dismissal/background. A system engine is a separate service; verify its actual offline behavior before release. Text fallback is available without TTS. Guide acknowledgement and first autoplay attempt are kept in app-local preferences.

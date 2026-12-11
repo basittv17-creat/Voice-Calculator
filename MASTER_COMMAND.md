@@ -370,7 +370,16 @@ The repository is public:
 
 https://github.com/basittv17-creat/Voice-Calculator
 
-- Use main as the integration branch unless the user explicitly changes this instruction.
+### Mandatory main-only branch policy — non-negotiable
+
+- **All project work must be done directly on the existing `main` branch.**
+- **Never create any new branch**, whether local or remote. This includes feature, development, testing, staging, release, backup, hotfix, or temporary branches.
+- Do not switch to, push, or work on any branch other than `main`.
+- Do not create pull requests; commit and push completed source/documentation changes directly to `main`.
+- Before starting work, verify the current branch is `main` and inspect the remote branch list. If the current branch is not `main`, stop and return to the existing `main` branch without creating another branch.
+- If any unexpected branch is discovered, do not delete it automatically. Stop and report it to the user.
+- Every commit and push for this project must target `main`. After pushing, verify the commit SHA and confirm that the updated files are visible on `main`.
+- This rule can only be changed if the user explicitly gives a new instruction.
 - Inspect before overwriting or deleting anything.
 - Preserve unrelated user work.
 - Commit source changes in coherent increments with meaningful messages.

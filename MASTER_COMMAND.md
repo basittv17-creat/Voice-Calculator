@@ -878,3 +878,67 @@ Shop-phrase review now covers Urdu and Hindi fractional quantities, mixed script
 
 
 Reviewed the application ID change on main, Android source-set selection, startup language loading, responsive row actions, saved bill edits and export cancellation. Added [Room restart and rollback test source](app/src/androidTest/) and strengthened spreadsheet cases. See the [device checklist](docs/device-checklist.md) for the outstanding acceptance work. Workstream I remains at zero until physical-device evidence is supplied.
+
+
+---
+
+## 20. PAKISTAN-FIRST VOICE BILLING — MARKET RESEARCH AND SOURCE AUDIT (11 December 2026)
+
+Append-only owner-requested improvement mandate. Preserve all earlier sections, approved Compose design, local-only processing, main-only policy and source-only authorization boundaries. Prioritize reliable natural speech billing, not a complex POS. No new branches, PRs, force pushes, builds, compilation, build-dependent tests, APK/AAB/AAR, signing, installation, uploads or release without separate authorization. Do not trigger build-producing CI. No mandatory account, paid API, cloud speech, ads or analytics.
+
+### 20.1 Market research and differentiation
+
+Public Google Play listings reviewed on 11 December 2026 (advertised features only, not independent device tests):
+- [SpeakCalc](https://play.google.com/store/apps/details?id=com.voicecalculator): Urdu/Roman Urdu/English spoken arithmetic and South Asian numbers.
+- [Urdu Voice Calculator](https://play.google.com/store/apps/details?id=com.sajidailab.urduvoicecalculator): multilingual speech calculation.
+- [Kaghaz Less](https://play.google.com/store/apps/details?id=app.kaghazless.mobile): spoken Urdu/English orders and PDF quotations for Pakistani trades.
+- [Tillo](https://play.google.com/store/apps/details?id=com.tilloretail.mobile), [Tijarah](https://play.google.com/store/apps/details?id=com.tijarahpos.app), [Pakka Hisaab](https://play.google.com/store/apps/details?id=com.pakkahisaab.khata): local-shop billing, receipts and/or stock and credit features.
+
+Product position: one microphone session, multiple editable rows, Pakistani Urdu first, Hindi supported, PKR default, transparent rates, offline manual billing and genuinely local speech once verified. Do not claim competitors lack offline capability or this is the first app. Do not copy assets or designs.
+
+### 20.2 P0 — continuous multi-item speech and batch review (critical gap)
+
+Static evidence: BillViewModel.reviewText() splits transcript by newline and calls BillParser.parse() once per line. BillParser rejects extra amounts; README explicitly says one item per line. ItemAndVoice applies candidates individually, and applyItem removes a matching transcript line rather than a stable candidate span. A natural ASR transcript may contain no punctuation/newlines. This is not the requested continuous multi-item workflow.
+- Implement a bounded deterministic batch parser in Kotlin, independent of UI/database; return ordered stable candidate IDs, source spans, raw phrases, field validity and unresolved segments. Use reliable item/quantity/price grammar, punctuation and connectors only when justified; preserve conjunctions inside numbers and item names, grouped monetary commas and all unmatched words. Never invent fields, silently drop text or split uncertain boundaries; expose editable text and split/merge/retry. Preserve single-item parser compatibility.
+- Support item-first and quantity-first speech, punctuation-free text, mixed scripts and code-switching. Review all rows together; edit/remove/split/merge/add and explicitly confirm selected valid rows. Preserve pending rows and original text. Prevent duplicate insertion on repeated taps, identical phrases or recomposition. Apply by stable ID, not by matching text lines. Do not overwrite existing bill or unresolved text on another recording; allow append or explicit replacement.
+- Plain “قیمت” / “कीमत” is ambiguous. Show per-unit and full-price alternatives with calculated totals. Explicit batch selection may resolve only ambiguous rows, preserving explicitly marked rates. Never silently default or post unresolved rows.
+- Distinguish Finish and review from Cancel/discard. Keep the present 15-second evaluation limit until justified; allow additional user-initiated short sessions and preserve draft. Any longer sessions must be bounded and foreground-only. No background recording. Guard stale results, lifecycle cancellation and permission revocation.
+
+Required source test fixtures (write now, execute only with authorization):
+1. “آٹا دو کلو کل قیمت پانچ سو روپے چاول چار کلو کل قیمت چھ سو روپے چینی دو کلو کل قیمت چار سو روپے مٹھائی ایک کلو کل قیمت نو سو روپے” -> four rows; 2,4,2,1 kg; line prices 500,600,400,900 PKR; total 2400; weight 9 kg. Optional informational derived rates 250,150,200,900; never recompute authoritative line prices from rounded derived rates.
+2. Same example using bare “قیمت” -> four ambiguous rows; explicit all full-price selection -> 2400; explicit all per-kg selection -> 5100. Mixed modes must remain intact.
+3. Hindi: “आटा दो किलो कुल कीमत पाँच सौ रुपये चावल चार किलो कुल कीमत छह सौ रुपये चीनी दो किलो कुल कीमत चार सौ रुपये मिठाई एक किलो कुल कीमत नौ सौ रुपये” -> same four rows and 2400; language selection must not automatically change selected currency.
+4. Cover punctuation-free ASR, Urdu/Persian/Devanagari/Latin digits, comma-grouped prices, Roman Urdu, mixed English item names, identical phrases, decimals, missing fields, mismatched units, extra numeric tokens, negation, noise, long input, unclear boundaries and repeated apply. Unresolved fields cannot become valid rows. Add regressions for single-item parsing.
+
+### 20.3 P0 — Pakistani speech, units and arithmetic
+
+- Extend NumberWords and unit aliases for Pakistani Urdu, Hindi and reviewed Roman Urdu spellings (do/dou, paanch/panch, sau/so, kilo, rupay), rate/bhao, English product names, آدھا, پاؤ, سوا, ڈیڑھ, ڈھائی, ساڑھے, پونے. Do not globally replace item names. Roman Urdu parser support is not proof of ASR accuracy.
+- Interpret پاؤ as 250 g only in clear grocery weight context; otherwise clarify. Explicit kg/g and L/mL conversion with preserved original units and dimension-safe summaries. Tests: 250 g at 400 PKR/kg = 100; 1.5 kg at 120 = 180; one dozen vs 12 pieces. No inferred rate denominator. Keep unlike units separate.
+- Local PKR formats, لاکھ/کروڑ, decimal-safe BigDecimal calculations and documented rounding. Full line price remains authoritative; label derived rates as approximate where necessary. Reject invalid quantities/prices, malformed number phrases and hidden currency conversion. Show due vs change clearly, bill preview and undo for accidental addition.
+
+### 20.4 P0 — real local speech, model status and evaluation
+
+Standard LocalEngine currently returns UnavailableSpeechEngine. Evaluation source implements short PCM capture and Shruti decoding, not proven inference; readiness checks asset names/ABI. docs/speech-models.md documents about 107 MB for both ONNX packs plus runtime, about 59 MB for both native candidates plus runtime, and no production selection. Do not claim production voice or download works.
+- Continue licensed Shruti native/ONNX comparison; consider official multilingual Whisper and IndicConformer only as evaluation candidates, verify exact source, license, version, size, checksum, runtime notices, ABI support and distribution terms. References: https://github.com/udgamlabs/shruti ; https://k2-fsa.github.io/sherpa/onnx/android/index.html ; https://github.com/openai/whisper ; https://developer.android.com/reference/android/speech/SpeechRecognizer . Android offline preference alone is not proof. Never fall back to cloud recognition.
+- Measure exact item name, quantity, unit, amount, price mode, row count, final bill total, correction rate, latency, RAM, battery/thermal behavior and disk use on representative Pakistani Urdu/Hindi voices in quiet/noisy shops and airplane mode after authorization. No invented benchmarks or private recordings in Git. If ASR lacks confidence data, do not manufacture it; require review.
+- Prefer optional language-selective packs instead of mandatory download of both; production delivery and engine selection remain subject to model validation and approval. For approved downloads require explicit size, progress/pause/cancel/retry, verified resume, checksum, atomic installation, disk-space and recovery handling. Keep successfully installed packs available, no auto-eviction or in-app delete-model control unless owner authorizes; explain uninstall/clear-data can remove files. No model binaries in Git, no unapproved INTERNET permission.
+- Audit audio cleanup during cancellation between capture and processing, native error handling, stale results and stop-versus-cancel semantics. No stored or transmitted audio.
+
+### 20.5 P1 — practical lightweight features and data protection
+
+- Local optional recent/favorite items and last-used rate/unit suggestions clearly labeled as historical; never fill missing spoken price silently. Search Urdu/Hindi/Roman aliases when practical.
+- Durable unsaved draft recovery after process death/restart: README currently says draft only survives rotation in ViewModel. Persist pending rows and draft transactionally without consuming saved bill numbers; explicit discard confirmation, safe migrations and source tests.
+- Optional shop name/contact/address and customer details on receipts, local only and editable. Plain-text receipt and existing PDF via Android Sharesheet (WhatsApp if installed); preserve print, genuine XLSX and CSV. Audit CSV formula injection, escaping, exact numeric precision and RTL print. Optional percentage discount with explicit rounding; do not reinterpret fixed discounts.
+- Lightweight daily totals by currency and paid/due/change display. Do not expand into inventory, barcode scanning, full credit ledger, tax invoicing, payment integrations, automatic messaging or proprietary thermal printer SDK without separate approval; no FBR compliance claim.
+- Design user-initiated local backup/restore via SAF with versioned validation, explicit preview/merge/replace and transactional rollback; keep existing backup exclusions, no forced backup/cloud. If scope expansion required, document for approval.
+- Preserve approved teal/mint layout, large mic, native Compose, accessible Urdu RTL/Hindi LTR, keyboard fallback and manual billing without model or internet.
+
+### 20.6 Engineering handoff and evidence
+
+Targeted static review covered repository tree, MASTER_COMMAND, README, Gradle, manifest, BillParser, NumberWords, BillViewModel, ItemAndVoice, Bill domain, Room database/repository, MainActivity, CalculatorUi actions, BillExports/BillPdf, standard/evaluation LocalEngine and speech/privacy docs. Not an exhaustive line-by-line review or executed test.
+- Inspect remaining files and test source, resource references, namespace/package declarations versus physical paths (awisogera directory versus awasigogera package is not itself a Kotlin error), dependency and SDK compatibility. Preserve application ID and check private Play registration only with evidence.
+- Reassess section 18 score with evidence; retain historical 81% overall/89% source snapshot, but do not carry 100% parser rating forward after finding the multi-item gap. Mobile acceptance remains 0% until actual evidence. Update README, device checklist and tracker.
+- First implement P0 batch parser + batch review, safe price/unit semantics and session/draft handling; then complete independent speech-engine source work and P1. Record externally gated model selection/delivery and device tests, continue other authorized source tasks.
+- Inspect latest main before each write, coordinate concurrent Work sessions, preserve earlier content, commit coherent source/docs changes directly to main, verify remote SHA and changed files, and report in Pakistani Urdu. Never claim a build, working production recognizer, or device test without evidence.
+
+**End of Section 20.**

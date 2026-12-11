@@ -28,6 +28,8 @@ data class PendingExport(val document: BillDocument, val format: ExportFormat)
 class BillViewModel(private val repository: BillingRepository, val speech: SpeechRecognitionRepository) : ViewModel() {
     var settings by mutableStateOf(Settings())
         private set
+    var preferencesLoaded by mutableStateOf(false)
+        private set
     var history by mutableStateOf<List<Bill>>(emptyList())
         private set
     var historyLoaded by mutableStateOf(false)
@@ -82,8 +84,12 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
             }
         }
         viewModelScope.launch {
-            repository.settings.catch { notice = Notice.IO_ERROR }.collect {
+            repository.settings.catch {
+                notice = Notice.IO_ERROR
+                preferencesLoaded = true
+            }.collect {
                 settings = withModel(it)
+                preferencesLoaded = true
                 if (draft.savedId == null && !hasUnsavedDraft) draft = draft.copy(currency = it.currency)
             }
         }
@@ -177,8 +183,14 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
         add(indexOfFirst { it.id == item.id } + 1, item.copy(id = UUID.randomUUID().toString()))
     }))
 
-    fun save() = write {
-        val bill = repository.save(draft)
+    fun save() {
+        if (!canSave) return
+        val snapshot = draft
+        write { saveSnapshot(snapshot) }
+    }
+
+    private suspend fun saveSnapshot(snapshot: Draft) {
+        val bill = repository.save(snapshot)
         selected = bill
         savedParent = Screen.HISTORY
         resetDraft()
@@ -190,10 +202,13 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
         repository.delete(bill)
         selected = null
         if (draft.savedId == bill.id) {
-            if (!hasUnsavedDraft) draft = Draft(currency = settings.currency)
-            else draft = draft.copy(savedId = null, expectedRevision = null,
-                items = draft.items.map { it.copy(id = UUID.randomUUID().toString()) })
-            lastSavedDraft = null
+            if (!hasUnsavedDraft) resetDraft()
+            else {
+                draft = draft.copy(savedId = null, expectedRevision = null,
+                    items = draft.items.map { it.copy(id = UUID.randomUUID().toString()) })
+                draftStartedAt = System.currentTimeMillis()
+                lastSavedDraft = null
+            }
         }
         screen = Screen.HISTORY
         notice = Notice.DELETED

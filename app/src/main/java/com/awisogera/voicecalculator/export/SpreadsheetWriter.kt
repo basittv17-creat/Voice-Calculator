@@ -10,11 +10,13 @@ internal object SpreadsheetWriter {
         val writer = output.bufferedWriter(Charsets.UTF_8)
         writer.write("\uFEFF")
         document.sheetRows().forEach { row ->
-            writer.write(row.joinToString(",") { cell ->
+            // Keep the same five fields on metadata, summary and item records.
+            val fields = row + List(document.headings.size - row.size) { Cell.Text("") }
+            writer.write(fields.joinToString(",") { cell ->
                 when (cell) {
                     is Cell.Number -> cell.value.toPlainString()
                     is Cell.Text -> {
-                        val first = cell.value.trimStart().firstOrNull()
+                        val first = cell.value.firstOrNull { !it.isWhitespace() && it != '\uFEFF' }
                         val guarded = if (first in setOf('=', '+', '-', '@') ||
                             cell.value.firstOrNull() in setOf('\t', '\r', '\n')) "'${cell.value}" else cell.value
                         "\"${guarded.replace("\"", "\"\"")}\""
@@ -49,6 +51,7 @@ internal object SpreadsheetWriter {
             """)
             entry("xl/workbook.xml", """
                 <workbook xmlns="$sheet" xmlns:r="$office">
+                  <bookViews><workbookView activeTab="0"/></bookViews>
                   <sheets><sheet name="Bill" sheetId="1" r:id="rId1"/></sheets>
                 </workbook>
             """)
@@ -87,8 +90,11 @@ internal object SpreadsheetWriter {
     private fun textCell(ref: String, value: String) =
         "<c r=\"$ref\" t=\"inlineStr\"><is><t xml:space=\"preserve\">${xmlText(value)}</t></is></c>"
 
+    private val excelEscape = Regex("_(?=[xX][0-9A-Fa-f]{4}_)")
+
     private fun xmlText(input: String) = buildString {
-        input.codePoints().forEach { code ->
+        // Preserve literal escape-like text such as product codes containing _x0041_.
+        excelEscape.replace(input, "_x005F_").codePoints().forEach { code ->
             when (code) {
                 '&'.code -> append("&amp;")
                 '<'.code -> append("&lt;")

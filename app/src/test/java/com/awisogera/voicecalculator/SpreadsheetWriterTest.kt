@@ -12,6 +12,7 @@ import javax.xml.parsers.DocumentBuilderFactory
 class SpreadsheetWriterTest {
     private val draft = Draft(
         customer = "=1+1",
+        notes = "SKU _x0041_ <code> & tea",
         items = listOf(Item(name = "آلو & \"سبزی\"", quantity = "2.5".toBigDecimal(), unit = UnitType.KG,
             mode = PriceMode.PER_UNIT, price = "120".toBigDecimal()))
     )
@@ -47,6 +48,7 @@ class SpreadsheetWriterTest {
         assertTrue(sheet.contains("<v>2.5</v>"))
         assertTrue(sheet.contains("<v>300.00</v>"))
         assertTrue(sheet.contains("آلو &amp;"))
+        assertTrue(sheet.contains("_x005F_x0041_ &lt;code&gt; &amp; tea"))
         assertFalse(sheet.contains("<f>"))
     }
 }

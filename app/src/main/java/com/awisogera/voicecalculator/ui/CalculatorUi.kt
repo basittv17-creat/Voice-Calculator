@@ -49,6 +49,12 @@ fun CalculatorUi(
     BackHandler(enabled = model.screen != Screen.HOME || model.busy) { model.back() }
     CompositionLocalProvider(LocalLayoutDirection provides direction) {
         MaterialTheme(colorScheme = calculatorColors) {
+            if (!model.preferencesLoaded) {
+                Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+                return@MaterialTheme
+            }
             Scaffold(
                 snackbarHost = { SnackbarHost(snackbar) },
                 topBar = { CalculatorTopBar(model, onShare) },
@@ -107,6 +113,8 @@ private fun Home(model: BillViewModel, onMicrophone: () -> Unit) {
             }
         }
         item {
+            SummaryLine(language.text(Label.SUBTOTAL), settings.amount(model.subtotal, draft.currency))
+            Spacer(Modifier.height(8.dp))
             GrandTotalCard(language.text(Label.TOTAL_AMOUNT),
                 model.calculation.getOrNull()?.grandTotal, settings, draft.currency)
             Spacer(Modifier.height(8.dp))

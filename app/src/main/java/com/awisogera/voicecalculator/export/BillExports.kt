@@ -19,6 +19,7 @@ import java.io.File
 import java.io.IOException
 import java.io.OutputStream
 import java.util.UUID
+import java.util.concurrent.Executors
 
 enum class ExportFormat(val extension: String, val mime: String) {
     PDF("pdf", "application/pdf"), CSV("csv", "text/csv"),
@@ -64,11 +65,25 @@ object BillExports {
 }
 
 class BillPrintAdapter(private val document: BillDocument, private val errorMessage: String) : PrintDocumentAdapter() {
+    // The print framework serializes requests. Keep layout and PDF work off the UI thread.
+    private val worker = Executors.newSingleThreadExecutor()
     private var layout: BillPdf? = null
+
+    override fun onFinish() {
+        worker.shutdown()
+        super.onFinish()
+    }
 
     override fun onLayout(
         oldAttributes: PrintAttributes?, newAttributes: PrintAttributes, cancellationSignal: CancellationSignal,
         callback: LayoutResultCallback, extras: Bundle?
+    ) {
+        worker.execute { prepare(oldAttributes, newAttributes, cancellationSignal, callback) }
+    }
+
+    private fun prepare(
+        oldAttributes: PrintAttributes?, newAttributes: PrintAttributes,
+        cancellationSignal: CancellationSignal, callback: LayoutResultCallback
     ) {
         layout = null
         if (cancellationSignal.isCanceled) {
@@ -92,11 +107,18 @@ class BillPrintAdapter(private val document: BillDocument, private val errorMess
                 .setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT).setPageCount(printable.pageCount).build()
             callback.onLayoutFinished(info, oldAttributes != newAttributes)
         } catch (_: Exception) {
-            callback.onLayoutFailed(errorMessage)
+            if (cancellationSignal.isCanceled) callback.onLayoutCancelled() else callback.onLayoutFailed(errorMessage)
         }
     }
 
     override fun onWrite(
+        pages: Array<out PageRange>, destination: ParcelFileDescriptor,
+        cancellationSignal: CancellationSignal, callback: WriteResultCallback
+    ) {
+        worker.execute { writePages(pages, destination, cancellationSignal, callback) }
+    }
+
+    private fun writePages(
         pages: Array<out PageRange>, destination: ParcelFileDescriptor,
         cancellationSignal: CancellationSignal, callback: WriteResultCallback
     ) {

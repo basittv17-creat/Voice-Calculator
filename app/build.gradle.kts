@@ -48,12 +48,16 @@ android {
         applicationId = "com.awasigogera.voicecalculator"
         minSdk = 24
         targetSdk = 37
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionCode = 1
         versionName = "1.0"
     }
 
+    sourceSets.named("main") {
+        kotlin.directories += if (evaluateSpeech) "src/evaluation/kotlin" else "src/standard/kotlin"
+        if (evaluateSpeech) assets.directories += "local-speech/assets"
+    }
     if (evaluateSpeech) {
-        sourceSets.getByName("main").assets.srcDir(speechRoot.resolve("assets"))
         androidResources { noCompress += "onnx" }
     }
 
@@ -66,13 +70,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-}
-
-kotlin {
-    jvmToolchain(17)
-    sourceSets.getByName("main").kotlin.srcDir(
-        if (evaluateSpeech) "src/evaluation/kotlin" else "src/standard/kotlin"
-    )
 }
 
 room {
@@ -92,4 +89,6 @@ dependencies {
     implementation("androidx.room:room-ktx:2.8.4")
     ksp("androidx.room:room-compiler:2.8.4")
     testImplementation("junit:junit:4.13.2")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }

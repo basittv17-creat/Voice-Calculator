@@ -1,4 +1,4 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 
 package com.awasigogera.voicecalculator.ui
 
@@ -63,7 +63,10 @@ internal fun CalculatorTopBar(model: BillViewModel, onShare: (ExportFormat) -> U
                     Text(language.text(Label.APP_SUBTITLE), style = MaterialTheme.typography.labelMedium)
                 }
             } else {
-                Text(screenTitle(screen, language), Modifier.semantics { heading() },
+                val title = if (screen == Screen.BILL_EDIT && model.draft.savedId != null) {
+                    language.text(Label.EDIT_BILL)
+                } else screenTitle(screen, language)
+                Text(title, Modifier.semantics { heading() },
                     style = MaterialTheme.typography.titleMedium)
             }
         },
@@ -243,8 +246,7 @@ private fun BillItemRow(
                 }
             )
             if (editable) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically) {
+                Actions {
                     LabeledIcon(Glyph.EDIT, language.text(Label.EDIT) + " " + item.name) { edit(item) }
                     TextButton(onClick = { duplicate(item) }) { Text(language.text(Label.DUPLICATE)) }
                     LabeledIcon(Glyph.DELETE, language.text(Label.DELETE) + " " + item.name) { remove(item) }

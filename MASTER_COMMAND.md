@@ -872,4 +872,9 @@ Read MASTER_COMMAND.md first; inspect the current main branch; continue the high
 **This section was added at the user's explicit request on 11 December 2026.**
 
 
+### 19.6 Source audit evidence
+
 Shop-phrase review now covers Urdu and Hindi fractional quantities, mixed scripts, malformed groupings, extra amounts and mismatched rate units. Domain validation also guards manual and saved rows. Test cases are source-only. The weighted estimate is unchanged.
+
+
+Reviewed the application ID change on main, Android source-set selection, startup language loading, responsive row actions, saved bill edits and export cancellation. Added [Room restart and rollback test source](app/src/androidTest/) and strengthened spreadsheet cases. See the [device checklist](docs/device-checklist.md) for the outstanding acceptance work. Workstream I remains at zero until physical-device evidence is supplied.

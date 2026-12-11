@@ -36,4 +36,9 @@ Version references: [AGP](https://developer.android.com/build/releases/agp-9-1-0
 The repository is public. No license for this application's source has been selected. No build, compilation, package generation, signing, or device test has been performed for this source milestone.
 
 
+## Section 19 source audit
+
 Shop-phrase review now covers Urdu and Hindi fractional quantities, mixed scripts, malformed groupings, extra amounts and mismatched rate units. Domain validation also guards manual and saved rows. Test cases are source-only. The weighted estimate is unchanged.
+
+
+The Android source-set configuration selects the standard or evaluation engine using the [built-in Kotlin DSL](https://developer.android.com/build/migrate-to-built-in-kotlin). Print layout and writing run on a serial worker. CSV records have five fields and XLSX preserves literal escape sequences. Room restart, rollback and conflict checks have instrumentation test source in [androidTest](app/src/androidTest/). Runtime results remain pending.

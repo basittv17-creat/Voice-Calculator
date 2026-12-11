@@ -634,3 +634,119 @@ Recreate this composition:
 - [ ] Responsive behavior, accessibility labels, keyboard behavior, and font scaling are considered.
 
 **Approval note:** The user has explicitly asked that the approved visual mockup be recreated in code and that these design requirements be added to this master command. Treat this visual direction as approved; do not ask the user to approve the same design again. If a genuinely new or materially different design direction is proposed, show it to the user before replacing the approved direction.
+
+
+---
+
+## 17. STRICT BRANCH POLICY — MAIN ONLY, NEVER CREATE EXTRA BRANCHES
+
+This project must use exactly one working branch: \`main\`.
+
+- All coding, documentation, fixes, commits, and pushes must be made directly to \`main\`.
+- NEVER create a feature, development, testing, release, staging, backup, or temporary branch.
+- NEVER switch work to another branch.
+- Do not create pull requests for this project; changes are committed directly to main.
+- Before every coding session, confirm the current branch is \`main\`. If the environment is on another branch, stop and safely return to the existing main branch without creating anything.
+- Before each push, inspect the working tree and ensure the target is main.
+- Preserve the user's existing main-branch work. Fetch/pull and inspect before overwriting or force-pushing.
+- NEVER force-push. Resolve conflicts carefully and preserve existing commits.
+- Do not delete or rename main.
+- At the start and end of each work session, check the repository branch list. The expected result is exactly one branch: main. If another branch unexpectedly exists, do not delete it automatically; report it to the user and ask before removing it.
+- This one-branch policy does not prohibit normal commits. Every approved source change should be committed directly to main.
+
+## 18. MANDATORY PROJECT PROGRESS TRACKER — PERCENTAGE, EVIDENCE, AND NEXT WORK
+
+The coding agent is responsible for maintaining a truthful, evidence-based progress report throughout the project. The user should not need to calculate progress or remind the agent.
+
+### 18.1 Fixed project completion weights
+
+Use this weighted scorecard. The weights total 100%. A phase earns credit only for implementation that exists in the repository and has been inspected. A planned feature, mockup, empty file, placeholder button, or unverified claim earns no implementation credit.
+
+| Workstream | Weight |
+|---|---:|
+| A. Requirements, architecture, repository documentation | 5% |
+| B. Android project foundation, Gradle structure, Compose theme/navigation | 10% |
+| C. Home UI, manual calculator, item editor, units, safe calculations | 15% |
+| D. Room database, bill history, search/edit/duplicate/delete | 10% |
+| E. On-device speech engine integration and Urdu/Hindi model evaluation | 20% |
+| F. Urdu/Hindi voice parser, ambiguity handling, review-before-apply flow | 15% |
+| G. PDF, printing, sharing, CSV, genuine XLSX exports | 10% |
+| H. Accessibility, localization, privacy/security, documentation audit | 5% |
+| I. Real-device verification, offline/model download tests, user acceptance | 10% |
+| **Total** | **100%** |
+
+Calculate the overall completion percentage as the sum of each workstream's weight multiplied by its evidenced completion fraction. Round the displayed overall percentage to the nearest whole percent. Show the individual workstream percentages as well.
+
+A feature is not 100% complete merely because its screen exists. It must have its underlying behavior implemented. Where mobile verification is required, distinguish "source implementation complete" from "device verified".
+
+### 18.2 Current verified baseline (set when this section is added)
+
+- Repository default branch: main.
+- Expected branch count: exactly one, main.
+- Requirements and project plan documentation: present.
+- Approved three-screen Compose design specification: documented in MASTER_COMMAND.md.
+- Android project source implementation: not yet present at this baseline.
+- Speech model: not yet selected/validated/integrated at this baseline.
+- APK/AAB build and physical-device testing: not performed and prohibited until separately authorized.
+- Baseline progress: workstream A = 100% (5 weighted points); workstreams B through I = 0%; overall project completion = 5%.
+- This 5% is planning/documentation completion, NOT app coding completion. Always explain that distinction to the user.
+
+After reading the actual repository in a later session, recalculate the baseline from the files and commits then present. Do not blindly reuse this number if the repository has advanced.
+
+### 18.3 Progress evidence rules
+
+For each workstream, record:
+- Percentage complete.
+- Source files or commits that prove the work exists.
+- What remains.
+- Whether source review is complete.
+- Whether mobile/device verification is pending or passed.
+- Any blocker, model license concern, model size, or compatibility issue.
+
+Update the tracker in MASTER_COMMAND.md whenever a meaningful milestone is completed, and also maintain a concise current snapshot in README.md. Do not make a commit for every tiny progress estimate; update at meaningful milestones.
+
+Never inflate percentages because code was generated but not committed, because a UI is only a mockup, or because a feature is represented by placeholder controls. If a source feature is implemented but not device-tested, report both statuses separately and award only the source-implementation portion defined by the workstream.
+
+### 18.4 Speech model and in-app download progress
+
+The speech model is a major project workstream. Track separately:
+1. Model candidates researched.
+2. Model license and commercial-use terms reviewed.
+3. Urdu recognition quality evaluated.
+4. Hindi recognition quality evaluated.
+5. Model file size, RAM use, CPU performance, and device compatibility assessed.
+6. Model download/install flow implemented in the app, if download-on-first-use is selected.
+7. Download progress, pause/cancel/retry, checksum verification, storage-space handling, and failure recovery implemented.
+8. Model loaded successfully from local app storage.
+9. Speech recognition verified in airplane mode on a real Android device.
+10. Recognition quality tested with real Pakistani Urdu and Hindi speakers and documented examples.
+
+Do not claim "model integrated" just because a model URL or dependency has been added. Do not claim "offline ready" until the actual model is available locally and speech recognition has been demonstrated with internet disabled.
+
+If models are downloaded by the app, download them only from an approved, trusted source, with user-visible model name, version, size, license, progress, and checksum validation. Never silently download large files. Never store downloaded models in Git history. The repository should contain model setup documentation, source URLs, version/license metadata, expected filenames, and SHA-256 checksums—not large model binaries unless the user explicitly approves a repository asset strategy.
+
+The app's basic manual calculator, bill editing, and history must remain usable if the model has not been downloaded or the device is offline.
+
+### 18.5 Mobile testing boundary and reporting
+
+The user will perform the final hands-on testing on their Android phone. The coding agent must prepare clear step-by-step mobile test instructions and a test checklist, but must not claim to have physically tested the user's device.
+
+Until the user explicitly authorizes it, do not run builds, compilation, APK/AAB generation, signing, installation, or binary upload. Source-only coding and static inspection may proceed.
+
+When the user later authorizes a build, report build results separately from mobile acceptance. The user must install and test the app on their phone; record their test results and update workstream I only when evidence is provided.
+
+### 18.6 Required progress report in every substantial update
+
+At the end of every substantial coding session, report in Pakistani Urdu:
+- Overall completion: NN%.
+- Source coding: NN%.
+- Mobile testing: not started / user testing pending / passed with user evidence.
+- Model status: researched / selected / integrated / downloaded / offline-verified (use only the true state).
+- Completed work in this session.
+- Remaining work and the next concrete milestone.
+- Branch status: main only.
+- Latest pushed commit SHA and changed files, only after verifying GitHub.
+
+Do not present estimated percentages as precise measurements. Label them as weighted project estimates backed by repository evidence.
+
+**End of progress tracker and main-only policy.**

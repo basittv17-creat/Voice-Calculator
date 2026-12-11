@@ -1,0 +1,38 @@
+# Gradle / Android build outputs
+.gradle/
+**/.gradle/
+**/build/
+/gradle-app.setting
+!gradle/wrapper/gradle-wrapper.jar
+.externalNativeBuild/
+.cxx/
+captures/
+
+# Android Studio / IDE local state
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Local machine configuration
+local.properties
+*.local
+
+# Signing credentials and private keys
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+
+# Service configuration / private credentials
+google-services.json
+service-account*.json
+.env
+.env.*
+!.env.example
+
+# Temporary files
+*.tmp
+*.log

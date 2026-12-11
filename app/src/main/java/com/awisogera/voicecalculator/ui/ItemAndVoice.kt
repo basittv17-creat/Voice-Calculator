@@ -76,6 +76,13 @@ internal fun EditItem(model: BillViewModel) {
             Field(customUnit, { customUnit = it }, language.text(Label.CUSTOM_UNIT), limit = 40)
         }
         Section(language.text(Label.PRICE_MODE))
+        if (candidate != null && candidate.mode == null && quantityValue != null && priceValue != null) {
+            Panel(mint) {
+                Text(language.pick("رقم کی تصدیق کریں", "रकम की पुष्टि करें"))
+                Text(language.text(Label.LINE_PRICE) + ": " + settings.amount(money(priceValue, currency), currency))
+                Text(language.text(Label.UNIT_PRICE) + ": " + settings.amount(money(quantityValue.multiply(priceValue), currency), currency))
+            }
+        }
         if (candidate != null && mode == null) {
             ErrorText(language.text(Label.AMBIGUOUS_PRICE))
         }
@@ -116,10 +123,15 @@ internal fun EditItem(model: BillViewModel) {
 }
 
 @Composable
-internal fun VoiceScreen(model: BillViewModel, onMicrophone: () -> Unit) {
+internal fun VoiceScreen(model: BillViewModel, onMicrophone: () -> Unit, onGuide: () -> Unit) {
     val language = model.settings.language
     var reviewText by rememberSaveable { mutableStateOf<String?>(null) }
     val state = model.voiceState
+    val result = when (state) {
+        is VoiceInputState.Recognized -> state.result
+        is VoiceInputState.NeedsCorrection -> state.result
+        else -> null
+    }
     val ready = model.speech.isReady(language)
     val visibleState = if (!ready && state == VoiceInputState.Idle) VoiceInputState.ModelUnavailable else state
     val active = state == VoiceInputState.Listening || state == VoiceInputState.Processing
@@ -147,13 +159,26 @@ internal fun VoiceScreen(model: BillViewModel, onMicrophone: () -> Unit) {
             }
             Text(language.voiceState(visibleState), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             Text(language.text(Label.PERMISSION_REASON))
+            TextButton(onClick = onGuide) { Text(language.pick("بولنے کا طریقہ", "बोलने का तरीका")) }
         }
+        Text(language.pick("آپ کے بولے گئے الفاظ — بل میں شامل کرنے سے پہلے دیکھیں", "आपके बोले हुए शब्द — बिल में जोड़ने से पहले जाँचें"), style = MaterialTheme.typography.titleMedium)
+        if (active) Text(language.pick("موجودہ انجن ریکارڈنگ کے بعد متن دکھاتا ہے۔", "मौजूदा इंजन रिकॉर्डिंग के बाद शब्द दिखाता है।"))
         Field(model.transcript, {
             model.updateTranscript(it)
             reviewText = null
         }, language.text(Label.TRANSCRIPT_INPUT), limit = 1500, lines = 6, enabled = !active)
+        result?.alternativeText?.let { alternative ->
+            Panel {
+                Text(language.pick("دوسرے زبان ماڈل کا نتیجہ — صرف موازنے کے لیے", "दूसरे भाषा मॉडल का परिणाम — केवल तुलना के लिए"))
+                Text(alternative)
+                Text(language.pick("دونوں نتائج میں مقدار اور قیمت چیک کریں؛ کوئی بھی نتیجہ خودکار طور پر درست نہیں سمجھا جاتا۔", "दोनों परिणामों में मात्रा और कीमत जाँचें; कोई भी परिणाम स्वतः सही नहीं माना जाता।"))
+                OutlinedButton(enabled = !active && alternative.length <= 1500, onClick = { model.updateTranscript(alternative); reviewText = null }) {
+                    Text(language.pick("یہ متن استعمال کریں", "यह पाठ इस्तेमाल करें"))
+                }
+            }
+        }
         Actions {
-            OutlinedButton(onClick = { model.updateTranscript(language.sample()); reviewText = null }, enabled = !active) {
+            OutlinedButton(onClick = { model.updateTranscript(language.sample()); reviewText = null }, enabled = !active && model.transcript.isBlank()) {
                 Text(language.text(Label.LOAD_EXAMPLE))
             }
             Button(onClick = { reviewText = model.transcript }, enabled = !active && model.transcript.isNotBlank()) {

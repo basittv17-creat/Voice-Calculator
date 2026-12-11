@@ -942,3 +942,26 @@ Targeted static review covered repository tree, MASTER_COMMAND, README, Gradle, 
 - Inspect latest main before each write, coordinate concurrent Work sessions, preserve earlier content, commit coherent source/docs changes directly to main, verify remote SHA and changed files, and report in Pakistani Urdu. Never claim a build, working production recognizer, or device test without evidence.
 
 **End of Section 20.**
+
+
+---
+
+## 21. OWNER REQUIREMENT — DUAL LANGUAGE, LIVE TRANSCRIPT AND FIRST-USE TRAINING (11 December 2026)
+
+Preserve all sections 1–20, main-only policy and source-only authorization. Both Urdu and Hindi models must be supported in the final app and may coexist locally; a user may install both. Do not require cloud speech. A model download or binary commit is not evidence of recognition quality. Store model binaries outside ordinary Git history (pinned trusted sources, version, license and SHA-256 in docs); the connected GitHub text tools cannot transfer these binaries. No build or device test without separate approval.
+
+### 21.1 Accuracy first
+
+Both models may transcribe the same PCM segment locally in a comparison mode, sequentially on constrained devices to limit peak memory. Urdu and Hindi are related spoken languages, but the Shruti models each support one language plus English, not a guaranteed combined Urdu-Hindi model. Compare parsed item names, quantities, units, amounts, price modes, row counts and totals; do not average numbers or merge token streams blindly, select a model solely because its output is parseable, or fabricate confidence. Display both results when materially different and require user selection/correction before applying. Handle missing/failed second pack honestly. Test Pakistani Urdu, Punjabi/Saraiki/Pashto-influenced Urdu, Hindi regional accents, English brand names, background noise, short and long pauses; never promise every accent or perfect accuracy. Benchmark exact numeric field accuracy, latency and memory in airplane mode before enabling production dual mode. References: https://udgamlabs.com/models/shruti/urdu and https://udgamlabs.com/models/shruti/hindi . Native weights are about 29.7 MB Urdu + 29.5 MB Hindi, excluding runtime; existing ONNX evaluation packs are larger.
+
+### 21.2 Required live text experience
+
+Open the editable transcript panel before recording and keep it visible. Prefer a tested on-device streaming engine; render partial hypothesis text as provisional, update as recognition arrives, and show final transcript clearly. If the engine only decodes after recording, explicitly label that limitation; never animate fake partial text. Preserve previous accepted rows and pending transcript, distinguish finish/review from cancel, and guard stale results. Provide correction via keyboard or re-record, original raw text, and clear per-item quantity, rate, price-mode and line-total preview before confirmation. No silent posting of ambiguous values. For “آٹا چار کلو سو روپے” show 4 kg, 100 PKR; ask if 100 is total or per kg. Total mode = 100; unit mode = 400. For “ٹماٹر ایک کلو قیمت چار سو روپے” show raw text and quantity 1 kg, price 400; ask about mode if unspecified, even when totals coincide. Include equivalent Hindi fixtures and low-confidence/noise/mixed-accent cases.
+
+### 21.3 First-use guidance
+
+On first app launch, show a short localized Urdu/Hindi walkthrough with concrete example phrases, full-price versus unit-price distinction, pauses, transcript verification and correction. Allow dismissal and reopening from voice screen, no microphone permission or model needed. Keep completion local. Add optional guided practice using text examples without modifying a real bill. For a future audio guide use bundled licensed narration or verified offline TTS only, user-controlled, no cloud TTS; show text when unavailable. Do not gate manual billing on tutorial or packs. No false live audio promise.
+
+### 21.4 This source milestone
+
+Added VoiceGuide.kt with persisted first-use acknowledgement and reopen action, wired CalculatorUi.kt; added explicit transcript heading, batch-independent ambiguous-price alternatives and optional second transcript selection in ItemAndVoice.kt. TranscriptionResult now supports an alternate text; evaluation LocalEngine sequentially decodes the same captured audio using the second installed language pack and retains primary on second failure; cancellation cleanup moved inside try/finally. This is an opt-in evaluation path, not production dual language recognition or semantic disagreement detector. BillParserTest.kt adds four-kilo/100 and tomato regression fixtures. No build, tests, binary transfer or device verification performed. Existing line-based parser, real streaming partials, dual comparison field-level checks, persistent draft and production model delivery remain for Work under Sections 20–21. Re-evaluate progress from evidence; do not inflate previous estimates. Verify both packs and accents on user device after authorization.

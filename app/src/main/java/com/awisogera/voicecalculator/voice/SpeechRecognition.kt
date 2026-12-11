@@ -3,7 +3,7 @@ package com.awasigogera.voicecalculator.voice
 import com.awasigogera.voicecalculator.domain.Language
 import com.awasigogera.voicecalculator.domain.SpeechModelStatus
 
-data class TranscriptionResult(val text: String, val language: Language)
+data class TranscriptionResult(val text: String, val language: Language, val alternativeText: String? = null)
 
 sealed interface VoiceInputState {
     data object Idle : VoiceInputState

@@ -39,11 +39,23 @@ private class LocalEngine(private val assets: AssetManager) : SpeechRecognitionE
     override suspend fun transcribe(language: Language, onProcessing: () -> Unit) = session.withLock {
         val folder = supported.getValue(language)
         val audio = withContext(Dispatchers.IO) { capture() }
-        currentCoroutineContext().ensureActive()
-        onProcessing()
         try {
+            currentCoroutineContext().ensureActive()
+            onProcessing()
             val text = withContext(Dispatchers.Default) { decode(folder, audio) }
-            TranscriptionResult(text, language)
+            val other = if (language == Language.URDU) Language.HINDI else Language.URDU
+            val alternative = supported[other]?.let { otherFolder ->
+                try {
+                    withContext(Dispatchers.Default) { decode(otherFolder, audio) }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    null // Primary text remains reviewable if comparison fails.
+                } catch (_: LinkageError) {
+                    null
+                }
+            }
+            TranscriptionResult(text, language, alternative?.takeUnless { it == text })
         } catch (failure: LinkageError) {
             throw IllegalStateException("Speech runtime unavailable", failure)
         } finally {

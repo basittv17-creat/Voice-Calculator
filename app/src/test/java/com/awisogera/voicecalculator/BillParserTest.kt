@@ -90,6 +90,28 @@ class BillParserTest {
     }
 
     @Test
+    fun fourKilosAndOneHundredMustNotBecomeOneKilo() {
+        listOf("آٹا چار کلو کل قیمت سو روپے", "आटा चार किलो कुल कीमत सौ रुपये").forEach {
+            val row = BillParser.parse(it)
+            assertEquals("4", row.quantity?.toPlainString())
+            assertEquals("100", row.price?.toPlainString())
+            assertEquals(PriceMode.LINE_TOTAL, row.mode)
+        }
+        listOf("آٹا چار کلو فی کلو سو روپے", "आटा चार किलो प्रति किलो सौ रुपये").forEach {
+            val row = BillParser.parse(it)
+            assertEquals("4", row.quantity?.toPlainString())
+            assertEquals("100", row.price?.toPlainString())
+            assertEquals(PriceMode.PER_UNIT, row.mode)
+        }
+        listOf("ٹماٹر ایک کلو قیمت چار سو روپے", "टमाटर एक किलो कीमत चार सौ रुपये").forEach {
+            val row = BillParser.parse(it)
+            assertEquals("1", row.quantity?.toPlainString())
+            assertEquals("400", row.price?.toPlainString())
+            assertNull(row.mode)
+        }
+    }
+
+    @Test
     fun rejectsMalformedOrCompetingAmounts() {
         listOf("Tea 2 kg total 12.3.4 rupees", "Tea 1/2 kg total 120",
             "Tea 2 kg total 1,20 rupees", "آلو ۲ کلو کل قیمت ۱۰۰ ۲۰۰ روپے").forEach {

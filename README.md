@@ -42,3 +42,7 @@ Shop-phrase review now covers Urdu and Hindi fractional quantities, mixed script
 
 
 The Android source-set configuration selects the standard or evaluation engine using the [built-in Kotlin DSL](https://developer.android.com/build/migrate-to-built-in-kotlin). Print layout and writing run on a serial worker. CSV records have five fields and XLSX preserves literal escape sequences. Room restart, rollback and conflict checks have instrumentation test source in [androidTest](app/src/androidTest/). Runtime results remain pending.
+
+## Section 21 voice review source milestone
+
+A local first-use Urdu/Hindi guide is shown and can be reopened on the voice screen. The editor previews both totals for ambiguous prices. The optional debug evaluation engine tries both installed language packs sequentially on the same audio, with the second transcript available for explicit selection. This is untested source, not streaming or production recognition. Both model binaries and actual device results remain absent; see MASTER_COMMAND.md section 21.

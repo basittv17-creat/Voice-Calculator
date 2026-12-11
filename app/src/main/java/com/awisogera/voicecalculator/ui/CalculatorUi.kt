@@ -39,6 +39,7 @@ fun CalculatorUi(
     val language = settings.language
     val direction = if (language == Language.URDU) LayoutDirection.Rtl else LayoutDirection.Ltr
     val snackbar = remember { SnackbarHostState() }
+    var showVoiceGuide by rememberSaveable { mutableStateOf(false) }
     val notice = model.notice
     LaunchedEffect(notice) {
         if (notice != null) {
@@ -55,6 +56,7 @@ fun CalculatorUi(
                 }
                 return@MaterialTheme
             }
+            VoiceGuide(language, showVoiceGuide) { showVoiceGuide = false }
             Scaffold(
                 snackbarHost = { SnackbarHost(snackbar) },
                 topBar = { CalculatorTopBar(model, onShare) },
@@ -73,7 +75,7 @@ fun CalculatorUi(
                         Screen.HISTORY -> History(model)
                         Screen.SAVED -> model.selected?.let { SavedBill(model, it, onExport, onShare, onPrint) }
                         Screen.SETTINGS -> Preferences(model)
-                        Screen.VOICE -> VoiceScreen(model, onMicrophone)
+                        Screen.VOICE -> VoiceScreen(model, onMicrophone) { showVoiceGuide = true }
                     }
                 }
             }

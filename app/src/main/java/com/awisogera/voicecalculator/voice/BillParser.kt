@@ -112,8 +112,13 @@ object BillParser {
         val bareNumbers = numbers.filter { it.first < firstMarker && it != price }
         val quantityValue = quantity?.second?.value ?: bareNumbers.singleOrNull()?.second?.value
         val priceBoundary = minOf(firstMarker, price?.first ?: tokens.size)
+        // Bare price labels identify the amount, not the price mode or item name.
+        val barePriceLabels = setOf("قیمت", "قيمت", "कीमत", "क़ीमत", "price")
+        val barePriceLabel = price?.first?.minus(1)?.takeIf { index ->
+            index >= 0 && tokens[index] in barePriceLabels && index < firstMarker
+        }
         val name = tokens.indices.filter { index ->
-            index < priceBoundary && tokens[index] !in currency && tokens[index] !in negatives &&
+            index < priceBoundary && index != barePriceLabel && tokens[index] !in currency && tokens[index] !in negatives &&
                 numbers.none { (start, number) -> index in start until number.end } &&
                 unitSpans.none { index in it.first until it.second }
         }.joinToString(" ") { original[it] }

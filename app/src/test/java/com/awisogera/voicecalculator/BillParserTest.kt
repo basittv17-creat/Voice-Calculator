@@ -103,8 +103,10 @@ class BillParserTest {
             assertEquals("100", row.price?.toPlainString())
             assertEquals(PriceMode.PER_UNIT, row.mode)
         }
-        listOf("ٹماٹر ایک کلو قیمت چار سو روپے", "टमाटर एक किलो कीमत चार सौ रुपये").forEach {
-            val row = BillParser.parse(it)
+        listOf("ٹماٹر ایک کلو قیمت چار سو روپے" to "ٹماٹر",
+            "टमाटर एक किलो कीमत चार सौ रुपये" to "टमाटर").forEach { (phrase, name) ->
+            val row = BillParser.parse(phrase)
+            assertEquals(name, row.name)
             assertEquals("1", row.quantity?.toPlainString())
             assertEquals("400", row.price?.toPlainString())
             assertNull(row.mode)

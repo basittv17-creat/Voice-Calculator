@@ -965,3 +965,7 @@ On first app launch, show a short localized Urdu/Hindi walkthrough with concrete
 ### 21.4 This source milestone
 
 Added VoiceGuide.kt with persisted first-use acknowledgement and reopen action, wired CalculatorUi.kt; added explicit transcript heading, batch-independent ambiguous-price alternatives and optional second transcript selection in ItemAndVoice.kt. TranscriptionResult now supports an alternate text; evaluation LocalEngine sequentially decodes the same captured audio using the second installed language pack and retains primary on second failure; cancellation cleanup moved inside try/finally. This is an opt-in evaluation path, not production dual language recognition or semantic disagreement detector. BillParserTest.kt adds four-kilo/100 and tomato regression fixtures. No build, tests, binary transfer or device verification performed. Existing line-based parser, real streaming partials, dual comparison field-level checks, persistent draft and production model delivery remain for Work under Sections 20–21. Re-evaluate progress from evidence; do not inflate previous estimates. Verify both packs and accents on user device after authorization.
+
+### 21.5 Parser follow-up
+
+BillParser.kt now excludes a bare Urdu/Hindi/English price label immediately preceding the detected price from the item name while keeping its mode ambiguous. The tomato regression fixture verifies the item name as well as quantity and price. Source only; tests not executed.

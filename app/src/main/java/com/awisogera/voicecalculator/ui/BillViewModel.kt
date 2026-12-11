@@ -201,6 +201,23 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
         })
     }
 
+    /** Revalidate the exact snapshot at confirmation; repeated taps cannot reapply consumed ranges. */
+    fun applyVoiceBatch(snapshot: String, selected: Map<Int, PriceMode>): Boolean {
+        if (busy || practicing || screen != Screen.VOICE || transcript != snapshot ||
+            voiceState == VoiceInputState.Listening || voiceState == VoiceInputState.Processing ||
+            voiceState == VoiceInputState.RequestingPermission || selected.isEmpty()) return false
+        val rows = BatchReview.rows(snapshot)
+        val items = selected.toSortedMap().map { (index, choice) ->
+            val row = rows.getOrNull(index) ?: return false
+            BatchReview.item(row.candidate, choice, draft.currency, UUID.randomUUID().toString()) ?: return false
+        }
+        val remaining = BatchReview.remaining(snapshot, rows, selected.keys)
+        updateDraft(draft.copy(items = draft.items + items))
+        updateTranscript(remaining)
+        cancelVoice()
+        return true
+    }
+
     fun removeItem(item: Item) = updateDraft(draft.copy(items = draft.items.filterNot { it.id == item.id }))
 
     fun duplicateItem(item: Item) = updateDraft(draft.copy(items = draft.items.toMutableList().apply {

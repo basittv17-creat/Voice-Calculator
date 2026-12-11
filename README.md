@@ -2,7 +2,7 @@
 
 A local-first Android bill calculator for Pakistani Urdu and Hindi. The Kotlin and Compose source on `main` implements manual bill creation, decimal calculations, Room history, transcript-to-item review, and PDF, print, share, CSV, and XLSX. Urdu uses RTL layout and Hindi uses LTR.
 
-**Current status:** 81% overall and 89% across source workstreams, as weighted project estimates. Manual billing, storage, parsing, and exports have undergone source review. Mobile testing has not started. The default app displays model unavailable. The opt-in debug source implements local microphone capture and Shruti decoding with two checksum-pinned packs. Model loading and quality still require device tests. See the [evidence tracker](MASTER_COMMAND.md#187-current-evidence-and-progress) and [device checklist](docs/device-checklist.md).
+**Current status:** 76% overall and 84% across source workstreams, revised weighted estimates after identifying remaining parser and unsaved-draft gaps (previous 81%/89% is historical). Manual billing, storage, parsing, and exports have undergone source review. Mobile testing has not started. The default app displays model unavailable. The opt-in debug source implements local microphone capture and Shruti decoding with two checksum-pinned packs. Model loading and quality still require device tests. See the [evidence tracker](MASTER_COMMAND.md#187-current-evidence-and-progress) and [device checklist](docs/device-checklist.md).
 
 ## Project setup for a future authorized build
 
@@ -54,3 +54,5 @@ First launch attempts to narrate the fixed Urdu/Hindi tutorial using an already-
 ### Guided practice and batch review follow-up
 
 The guide can open a separate practice session using microphone input if the evaluation model is ready, or typed/sample text otherwise. Editable candidate fields and explicit confirmation compare the two demo items and PKR 600 against the expected result; no real bill is changed. Currency-ended complete clauses can be reviewed separately even without line breaks; uncertain boundaries stay editable as a whole. Repeated recording appends instead of replacing prior text. No bundled narration, streaming or production speech model is claimed. Tests remain source-only.
+
+Batch review now permits explicit multi-row selection with separate unit/line-price choices, a selected monetary total, and snapshot-guarded application. Settings also opens the guide. The four-item fixtures and practice workflow require authorized runtime testing. See section 22.5 for revised estimates.

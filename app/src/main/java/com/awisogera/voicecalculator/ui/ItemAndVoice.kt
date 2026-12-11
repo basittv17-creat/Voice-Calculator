@@ -19,6 +19,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.awasigogera.voicecalculator.domain.*
 import com.awasigogera.voicecalculator.voice.VoiceInputState
+import com.awasigogera.voicecalculator.voice.BatchReview
+import com.awasigogera.voicecalculator.voice.Candidate
 import java.util.UUID
 
 @Composable
@@ -193,6 +195,13 @@ internal fun VoiceScreen(model: BillViewModel, onMicrophone: () -> Unit, onGuide
         if (model.practicing && reviewed && !active) {
             key(transcript) { PracticeResult(language, candidates) }
         }
+        if (!model.practicing && reviewed && !active && state != VoiceInputState.RequestingPermission && candidates.isNotEmpty()) {
+            key(transcript, model.draft.currency) {
+                VoiceBatchPanel(model, transcript, candidates) {
+                    reviewText = model.activeTranscript
+                }
+            }
+        }
         if (!model.practicing) candidates.forEachIndexed { index, candidate ->
             Panel {
                 Text(candidate.phrase)
@@ -201,11 +210,79 @@ internal fun VoiceScreen(model: BillViewModel, onMicrophone: () -> Unit, onGuide
                 if (fieldsMissing || candidate.mode == null || candidate.conflictingMarkers) {
                     ErrorText(language.text(Label.REVIEW_WARNING))
                 }
-                OutlinedButton(enabled = !active, onClick = { model.editItem(candidate = candidate, rowIndex = index) }) {
+                OutlinedButton(enabled = !active && state != VoiceInputState.RequestingPermission, onClick = { model.editItem(candidate = candidate, rowIndex = index) }) {
                     Text(language.text(Label.OPEN_CANDIDATE))
                 }
             }
         }
+    }
+}
+
+/** Explicit selection for complete rows; unresolved rows remain in the transcript. */
+@Composable
+private fun VoiceBatchPanel(model: BillViewModel, snapshot: String, candidates: List<Candidate>, onApplied: () -> Unit) {
+    val language = model.settings.language
+    val currency = model.draft.currency
+    var choices by remember { mutableStateOf<Map<Int, PriceMode>>(emptyMap()) }
+    var selected by remember { mutableStateOf<Set<Int>>(emptySet()) }
+    fun chosen(index: Int) = candidates[index].mode ?: choices[index]
+    fun preview(index: Int) = BatchReview.item(candidates[index], chosen(index), currency, "preview-$index")
+    val ready = selected.mapNotNull { index -> preview(index) }
+    Panel(mint) {
+        Section(language.pick("آئٹمز ایک ساتھ چیک کریں", "वस्तुएँ एक साथ जाँचें"))
+        Text(language.pick("درست آئٹمز خود منتخب کریں۔ نام یا مقدار غلط ہو تو نیچے الگ ترمیم کریں۔", "सही वस्तुएँ स्वयं चुनें। नाम या मात्रा गलत हो तो नीचे अलग सुधारें।"))
+        Actions {
+            PriceMode.entries.forEach { mode ->
+                OutlinedButton(onClick = {
+                    val affected = candidates.indices.filter { i -> candidates[i].mode == null && !candidates[i].conflictingMarkers }
+                    choices = choices + affected.associateWith { mode }
+                    selected = selected - affected.toSet()
+                }) {
+                    Text(if (mode == PriceMode.LINE_TOTAL)
+                        language.pick("تمام غیر واضح: کل قیمت", "सभी अस्पष्ट: कुल कीमत")
+                    else language.pick("تمام غیر واضح: فی اکائی", "सभी अस्पष्ट: प्रति इकाई"))
+                }
+            }
+        }
+        candidates.forEachIndexed { index, candidate ->
+            key(index) {
+                HorizontalDivider()
+                Text(candidate.phrase)
+                Text(candidate.name + " · " + (candidate.quantity?.toPlainString() ?: "—") + " " +
+                    (candidate.unit?.label(language) ?: "—") + " · " + (candidate.price?.toPlainString() ?: "—") + " " + currency.name)
+                if (candidate.mode == null && !candidate.conflictingMarkers) {
+                    Actions {
+                        PriceMode.entries.forEach { mode ->
+                            val item = BatchReview.item(candidate, mode, currency, "option")
+                            FilterChip(selected = chosen(index) == mode,
+                                onClick = { choices = choices + (index to mode); selected = selected - index },
+                                enabled = item != null,
+                                label = {
+                                    Text(language.text(if (mode == PriceMode.PER_UNIT) Label.UNIT_PRICE else Label.LINE_PRICE) +
+                                        if (item != null) " = " + model.settings.amount(item.lineTotal(currency), currency) else "")
+                                })
+                        }
+                    }
+                }
+                val item = preview(index)
+                if (item == null) ErrorText(language.text(Label.REVIEW_WARNING))
+                else {
+                    Text(language.text(Label.ITEM_TOTAL) + ": " + model.settings.amount(item.lineTotal(currency), currency))
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Checkbox(checked = index in selected, onCheckedChange = { value ->
+                            selected = if (value) selected + index else selected - index
+                        })
+                        Text(language.pick("مقدار اور قیمت درست ہیں", "मात्रा और कीमत सही हैं"))
+                    }
+                }
+            }
+        }
+        val sum = ready.fold(java.math.BigDecimal.ZERO) { total, item -> total + item.lineTotal(currency) }
+        Text(language.pick("منتخب آئٹمز کی رقم: ", "चुनी हुई वस्तुओं की रकम: ") + model.settings.amount(sum, currency))
+        Button(enabled = ready.isNotEmpty() && ready.size == selected.size, onClick = {
+            val modes = selected.mapNotNull { index -> chosen(index)?.let { index to it } }.toMap()
+            if (modes.size == selected.size && model.applyVoiceBatch(snapshot, modes)) onApplied()
+        }) { Text(language.pick("منتخب آئٹمز بل میں شامل کریں", "चुनी हुई वस्तुएँ बिल में जोड़ें")) }
     }
 }
 

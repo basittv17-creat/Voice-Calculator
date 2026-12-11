@@ -74,7 +74,7 @@ fun CalculatorUi(
                         Screen.CHECKOUT -> Checkout(model, onExport, onShare, onPrint)
                         Screen.HISTORY -> History(model)
                         Screen.SAVED -> model.selected?.let { SavedBill(model, it, onExport, onShare, onPrint) }
-                        Screen.SETTINGS -> Preferences(model)
+                        Screen.SETTINGS -> Preferences(model) { showVoiceGuide = true }
                         Screen.VOICE -> VoiceScreen(model, onMicrophone) { showVoiceGuide = true }
                     }
                 }
@@ -335,7 +335,7 @@ private fun SavedBill(
 }
 
 @Composable
-private fun Preferences(model: BillViewModel) {
+private fun Preferences(model: BillViewModel, onGuide: () -> Unit) {
     val settings = model.settings
     val language = settings.language
     Form {
@@ -360,6 +360,9 @@ private fun Preferences(model: BillViewModel) {
         if (settings.speechModel != null) Text(language.text(Label.EVALUATION))
         OutlinedButton(onClick = { model.open(Screen.VOICE) }) {
             Text(language.text(Label.VOICE_TEST))
+        }
+        OutlinedButton(onClick = onGuide, enabled = !model.busy) {
+            Text(language.pick("صوتی رہنمائی اور پریکٹس", "आवाज़ के निर्देश और अभ्यास"))
         }
         Section(language.text(Label.PRIVACY))
         Text(language.text(Label.PRIVACY_STORAGE))

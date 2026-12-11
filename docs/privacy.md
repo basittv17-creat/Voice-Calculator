@@ -1,0 +1,13 @@
+# Privacy and data flow in the current source
+
+This is the implementation audit for the source milestone. A release privacy policy and Play Data safety declaration require review of the merged manifest, resolved dependencies, observed runtime behavior, and any later speech delivery implementation.
+
+| Data or capability | Behavior implemented in source |
+|---|---|
+| Bills and preferences | Room stores rows, totals, settings, optional customer name, notes, and the original text of items accepted from transcript review. The app declares backup exclusions for this data and disables app backup |
+| Microphone | The manifest declares optional microphone hardware and `RECORD_AUDIO`. A permission prompt can follow an explicit voice action only when the engine reports a ready local model. The current unavailable engine never requests capture. There is no saved audio |
+| Speech and account services | No model runtime or download dependency is configured. Application source does not request `INTERNET` or implement cloud speech, user accounts, ads, analytics, or remote telemetry |
+| Export and print | Android's Storage Access Framework handles a user-selected export path. Print jobs go to Android's selected print service. Sharesheet copies are inside a dedicated cache directory exposed via a read-only, temporary FileProvider URI grant |
+| Retention | Deleting a bill deletes its Room rows and associated phrases. App-created share-cache directories older than one day are cleaned on a later share. Files deliberately exported, printed, or passed to a recipient remain subject to that destination's handling |
+
+Before release, inspect the permission and provider declarations after dependency resolution. Exercise offline startup, model absence, permission denial and revocation, activity stop, SAF cancellation, Sharesheet grants, and device backup/transfer behavior. Repeat the audit when a production model or new data flow is introduced.

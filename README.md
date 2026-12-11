@@ -1,47 +1,36 @@
 # Voice Calculator — بول کر حساب
 
-A local-first Android voice calculator and bill maker for Pakistani Urdu and Hindi users.
+A local-first Android bill calculator for Pakistani Urdu and Hindi. The Kotlin and Compose source on `main` implements manual bill creation, decimal calculations, Room history, transcript-to-item review, and PDF, print, share, CSV, and XLSX. Urdu uses RTL layout and Hindi uses LTR.
 
-**Repository:** https://github.com/basittv17-creat/Voice-Calculator  
-**Default branch:** main  
-**Visibility:** Public  
-**Authoritative project plan:** MASTER_COMMAND.md
+**Current status:** 74% overall and 81% across source workstreams, as weighted project estimates. Manual billing, storage, parsing, and exports have undergone source review. Mobile testing has not started. Speech candidates have been researched and the app displays model unavailable. See the [evidence tracker](MASTER_COMMAND.md#187-current-evidence-and-progress) and [device checklist](docs/device-checklist.md).
 
-## Project goal
+## Project setup for a future authorized build
 
-Speak item names, quantities, units, and prices in Urdu or Hindi. Review and edit the recognized items, calculate totals, apply discounts, record payments, save bills locally, and export/share them.
+| Setting | Value |
+|---|---|
+| Android Gradle Plugin / Gradle / JDK | 9.1.1 / 9.3.1 / 17 |
+| Kotlin / Compose compiler plugin | AGP built-in Kotlin 2.2.10 / plugin 2.2.10 |
+| Compose BOM / Room / KSP | 2025.10.01 / 2.8.4 / 2.2.10-2.0.2 |
+| Android SDK | Minimum 24, compile and target 37 |
+| Application ID and version | `com.awisogera.voicecalculator`, version code 1, name 1.0 |
 
-Manual entry and bill calculations must remain useful offline. Voice recognition is planned around an on-device model; speech must not be sent to a cloud API.
+The proposed application ID did not resolve to a public Google Play listing when checked on 11 December 2026. Private Play Console registrations still need an owner-side check before a release. The source-only repository includes the Gradle Kotlin DSL configuration. A local installation of Gradle 9.3.1 is required for a future build because the wrapper JAR would be a binary.
 
-## Planned features
+Version references: [AGP](https://developer.android.com/build/releases/agp-9-1-0-release-notes), [Android 17 SDK](https://developer.android.com/about/versions/17/setup-sdk), [Compose compiler](https://developer.android.com/develop/ui/compose/setup-compose-dependencies-and-compiler), [Compose BOM](https://maven.google.com/web/index.html#androidx.compose:compose-bom:2025.10.01), [Room](https://developer.android.com/jetpack/androidx/releases/room), [KSP](https://developer.android.com/build/migrate-to-ksp).
 
-- Urdu and Hindi language support, including correct RTL Urdu layout.
-- Large voice-input control and an editable item list.
-- Quantity and units such as kg, gram, litre, ml, piece, dozen, and packet.
-- Clear distinction between per-unit price and full line price.
-- Subtotal, discount, grand total, received amount, and remaining balance/change.
-- Offline bill storage and bill history.
-- PDF, print, share, CSV, and genuine XLSX export.
-- No mandatory account, login, Firebase, paid API, or cloud speech service.
+## Bill and export behavior
 
-## Current repository status
+- Add an item manually, or type one item per line on the voice screen and review each proposed row. A row needs a name, positive quantity, unit, nonnegative price, and explicit price mode. Quantity accepts up to six fractional digits and monetary inputs up to two.
+- Per-unit prices are multiplied by quantity. Each line is rounded to the currency's two decimal places with `HALF_UP` before summing. A fixed discount cannot exceed the subtotal. Received money determines whether the bill is outstanding, exact, or needs change. Totals are decimal values throughout.
+- Saving allocates a permanent bill number, such as `VC-000001`. Room replaces a bill and its rows in one transaction, preserving its number and creation date and guarding against stale edits. Search covers bill number, creation date, item names, and customer. An unsaved draft lives in the activity's view model and remains available across rotation. Save is required for persistence after process termination.
+- PDF and printing use the same layout. Storage Access Framework writes a file to the chosen location. The Android Sharesheet receives a read-only content URI for an app-cache copy. CSV uses UTF-8 and quotes text. XLSX uses standard Office Open XML parts and numeric cells up to 15 significant digits. Longer exact decimals are stored as text to avoid spreadsheet precision loss.
 
-The repository was created as a public GitHub repository. Its initial documentation foundation is now in place. The Android source implementation has not yet been started in this repository.
+## Documentation
 
-Read MASTER_COMMAND.md before beginning implementation. It contains the complete requirements, technical direction, phased plan, acceptance checklist, and the strict current-scope rule.
+- [Master command, approved visual design, and progress tracker](MASTER_COMMAND.md)
+- [Offline speech candidates, licenses, sizes, and checksums](docs/speech-models.md)
+- [Device verification checklist and sample phrases](docs/device-checklist.md)
+- [Source privacy audit and storage behavior](docs/privacy.md)
+- [Room schema and migration strategy](docs/database.md)
 
-## Important current-scope rule
-
-The initial coding phase is source-code and documentation work only. Do not run builds or compilation, do not generate APK/AAB or any other binary, and do not sign or upload build artifacts. The user will authorize build and device testing separately.
-
-## Speech model caution
-
-Offline recognition is a requirement, but Urdu/Hindi recognition quality must be evaluated on real devices and with real speakers before a model is treated as production-ready. The project plan records candidate model references and evaluation cautions. Do not claim recognition accuracy without measurements.
-
-## Privacy and security
-
-Do not commit credentials, signing keys, local machine configuration, private voice recordings, or build outputs. The final Privacy Policy must be written only after the implemented permissions, dependencies, data flows, and any optional model-download behavior have been audited.
-
-## License
-
-No open-source license has been selected yet. Public visibility allows people to view this repository, but it does not by itself grant permission to reuse, redistribute, or modify its contents.
+The repository is public. No license for this application's source has been selected. No build, compilation, package generation, signing, or device test has been performed for this source milestone.

@@ -1,14 +1,26 @@
-# Android quality gate — manual, offline-focused
+# Android APK and emulator quality gate
 
-This adds **test infrastructure source only**. It is not a successful test run and is not a release build or a guarantee that 98–99% of bugs have been eliminated. The latest source tracker before this change was 98% (83/85), with both licensed tutorial recordings still missing.
+Section 26 introduced a reports-only test plan. Section 27 authorizes an installable debug APK and the associated automated checks. Source completion remains 83/85 (98% rounded). Runtime evidence belongs to each Actions run and is reported separately.
 
-## Authorization and operation
+## Run and downloads
 
-Use Actions → Android quality gate (manual approval only) → Run workflow, main. Check the explicit debug-build authorization box **only after the owner authorizes the build/test phase**. Choose core first. The workflow is dispatch-only: pushes, PRs and schedules do not execute it. No workflow was dispatched while creating this infrastructure. Android instrumentation necessarily builds temporary debug app and test APKs with the normal Android debug key; these are confined to the runner and not uploaded. No release keys, release APK/AAB, publishing, paid runners, write permission or new branch. Public repositories have free standard hosted runners subject to GitHub limits/settings. The reports-only artifact expires after three days.
+Open [Android APK and emulator quality gate](https://github.com/basittv17-creat/Voice-Calculator/actions/workflows/android-quality-gate.yml), choose **Run workflow** on `main`, and check the explicit debug-build authorization box. `core` runs available tests. `full` requires the approved speech corpus and guide recordings but still builds the APK and runs independent checks when those inputs are absent. The Section 27 launch uses a narrowly scoped marker during the authorized execution. Ordinary source pushes and schedules do not build the app.
 
-Core: verify all ten model files, runtime and notices; pinned Gradle 9.3.1 (SHA-256 published at https://gradle.org/release-checksums/), JDK 17 and SDK 37; all existing JUnit tests and Android lint; boot API 35 Google APIs x86_64 emulator with KVM; require advertised arm64-v8a translation; disable device connectivity; run Room restart/rollback/history, scripted Urdu/Hindi voice state machine (fake engine, permission/partial/final/confirm/undo/cancel), actual first-launch Urdu-to-Hindi UI and actual OS AudioRecord PCM start/read/stop. Save JUnit, instrumentation, lint, emulator and logcat evidence. Any test/build/ABI error fails the run; require each listed instrumentation class to produce a passing test. The OS mic smoke can read silence and is not a speech recognition accuracy test.
+The APK ZIP contains `Voice-Calculator-debug.apk`, `SHA256SUMS.txt`, and `BUILD-INFO.txt`. It expires after seven days. The separate quality ZIP contains JUnit, lint, emulator, ADB instrumentation, and APK verification evidence as available. A valid APK remains downloadable if an independent test fails. Read its testing status before installing. Compare the extracted APK with `sha256sum -c SHA256SUMS.txt` where available.
 
-Full: requires the core plus real, reviewed, licensed speech audio in test-only assets and both bundled tutorial recordings. The direct model test uses the actual pinned sherpa runtime and both packs, feeds known PCM, compares actual inferred row names, quantities, units, modes, prices, row totals and bill total. It bypasses the hardware microphone and does not establish the full record-to-UI acoustic path. The full gate deliberately fails before compiling if inputs are missing. It does not skip missing recordings. A translated ABI run is useful regression evidence, not proof for real ARM hardware. API35 translation is a candidate, not guaranteed; if unavailable record the failure and use a separately approved compatible ARM64 emulator or device. Do not silently replace the production engine.
+The job uses GitHub's standard public Ubuntu runner, JDK 17, Gradle 9.3.1 with the published SHA-256, and the SDK package `platforms;android-37.0`. Build Tools 36.0.0 provides APK verification utilities. `:app:assembleDebug` builds the normal app with both model packs. The gate verifies the Android debug signature, package/version, APK ZIP CRCs, manifest network permission absence, JNI libraries, all ten packaged model hashes, and notice bytes. It installs that exact app APK and checks the installed bytes before tests. The separate test APK stays on the runner.
+
+## Test groups and limitations
+
+| Group | Coverage |
+|---|---|
+| JVM unit tests and Android lint | Existing parser, bill arithmetic, review, exports and voice state cases. Lint runs independently of unit failures. |
+| Offline core emulator | API 35, airplane mode and Wi-Fi off. Actual launch, Urdu to Hindi tutorial UI, AudioRecord frames, Room reopening/rollback, and both scripted billing workflows. Scripted voice workflows use a fake speech engine to exercise the state machine. |
+| Native smoke | Real packaged Sherpa runtime opens both Urdu and Hindi weights and decodes one second of in-memory silence. The report records the emulator ABI. Silence establishes native execution only. |
+| Reviewed speech corpus | Real model output matched against licensed bilingual audio and exact grocery fields, when the independent fixture manifest is present and valid. |
+| Bundled tutorial playback | Blocked while the approved recordings are missing. Text and installed local TTS fallback remain in the source. |
+
+An x86_64 emulator can execute the upstream x86_64 Sherpa libraries. Native x86_64 or translated ARM tests do not establish physical ARM64 acceptance. Acoustic accuracy, actual mic-to-transcript latency and speaker pronunciation need real approved recordings or representative hardware. The report retains PASS, FAIL, BLOCKED and NOT RUN separately.
 
 ## Fixture format and coverage targets
 

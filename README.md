@@ -2,7 +2,7 @@
 
 A local-first Android bill calculator for Pakistani Urdu and Hindi. The Kotlin and Compose source on `main` implements manual bill creation, decimal calculations, Room history, transcript-to-item review, and PDF, print, share, CSV, and XLSX. Urdu uses RTL layout and Hindi uses LTR.
 
-**Current Section 25 coding estimate:** 83/85 weighted points (98% rounded, 2% remaining), excluding mobile acceptance. Both real Shruti packs remain bundled and checksum-verified. The Kotlin source now supports provisional local text during capture via bounded prefix decoding. The required licensed, pronunciation-reviewed tutorial recordings remain pending. Mobile acceptance is a separate phase at 0%. See the [source tracker](MASTER_COMMAND.md#256-source-milestone) and [device checklist](docs/device-checklist.md).
+**Current Section 25 coding estimate:** 83/85 weighted points (98% rounded, 2% remaining), excluding mobile acceptance. Both real Shruti packs remain bundled and checksum-verified. The Kotlin source now supports provisional local text during capture via bounded prefix decoding. The required licensed, pronunciation-reviewed tutorial recordings remain pending. Automated emulator results and physical-phone acceptance are tracked separately. See the [source tracker](MASTER_COMMAND.md#256-source-milestone) and [device checklist](docs/device-checklist.md).
 
 ## Project setup for a future authorized build
 
@@ -10,7 +10,7 @@ A local-first Android bill calculator for Pakistani Urdu and Hindi. The Kotlin a
 |---|---|
 | Android Gradle Plugin / Gradle / JDK | 9.1.1 / 9.3.1 / 17 |
 | Kotlin / Compose compiler plugin | AGP built-in Kotlin 2.2.10 / plugin 2.2.10 |
-| Compose BOM / Room / KSP | 2025.10.01 / 2.8.4 / 2.2.10-2.0.2 |
+| Compose BOM / Room / KSP | 2025.10.01 / 2.8.4 / 2.3.4 |
 | Android SDK | Minimum 24, compile and target 37 |
 | Application ID and version | `com.awasigogera.voicecalculator`, version code 1, name 1.0 |
 
@@ -71,3 +71,8 @@ The narrator now prefers optional packaged Urdu/Hindi fixed audio resources, the
 ## Bundled speech inputs
 
 The models occupy 53,891,294 bytes for Urdu and 53,319,232 bytes for Hindi before Android packaging. The official runtime input adds 49,441,341 bytes to the checkout. The eventual installed size needs measurement. The app can choose either bundled pack without internet, and manual billing remains available if speech cannot start. The file-level hashes and retrieval command are in the [model documentation](docs/speech-models.md#section-24-bundled-models).
+
+
+## Debug APK and automated tests
+
+Section 27 authorizes the debug APK and emulator checks. See the [Android quality gate](docs/android-quality-gate.md) for scope, artifact verification, test results and remaining evidence. Download the APK ZIP and test report ZIP from the relevant [Actions run](https://github.com/basittv17-creat/Voice-Calculator/actions/workflows/android-quality-gate.yml).

@@ -68,7 +68,7 @@ run_tests() {
 }
 
 failed=0
-run_tests core "$app.RoomHistoryTest,$app.VoiceWorkflowInstrumentedTest,$app.UiOfflineSmokeTest" 4 || failed=1
+run_tests core "$app.RoomHistoryTest,$app.VoiceWorkflowInstrumentedTest,$app.UiOfflineSmokeTest,$app.ManualBillExportTest" 5 || failed=1
 run_tests native "$app.NativeSpeechSmokeTest" 2 || failed=1
 if [[ "${APPROVED_FIXTURES:-}" == true ]]; then
   run_tests corpus "$app.OfflineSpeechFixtureTest" 1 || failed=1

@@ -12,7 +12,7 @@ sealed interface VoiceInputState {
     data object RequestingPermission : VoiceInputState
     data object PermissionDenied : VoiceInputState
     data object Preparing : VoiceInputState
-    data object Listening : VoiceInputState
+    data class Listening(val provisional: String? = null) : VoiceInputState
     data object Processing : VoiceInputState
     data object ModelUnavailable : VoiceInputState
     data object Error : VoiceInputState
@@ -20,15 +20,29 @@ sealed interface VoiceInputState {
     data class NeedsCorrection(val result: TranscriptionResult) : VoiceInputState
 }
 
+internal fun VoiceInputState.withProvisional(text: String): VoiceInputState =
+    if (this is VoiceInputState.Listening && text.isNotBlank() && text.length <= 1500) copy(provisional = text)
+    else this
+
 interface SpeechRecognitionEngine {
     val modelStates: StateFlow<Map<Language, SpeechModelStatus>>
     fun finish() = Unit
-    suspend fun transcribe(language: Language, onListening: () -> Unit, onProcessing: () -> Unit): TranscriptionResult
+    suspend fun transcribe(
+        language: Language,
+        onListening: () -> Unit,
+        onPartial: (String) -> Unit,
+        onProcessing: () -> Unit
+    ): TranscriptionResult
 }
 
 object UnavailableSpeechEngine : SpeechRecognitionEngine {
     override val modelStates = MutableStateFlow<Map<Language, SpeechModelStatus>>(emptyMap())
-    override suspend fun transcribe(language: Language, onListening: () -> Unit, onProcessing: () -> Unit): TranscriptionResult =
+    override suspend fun transcribe(
+        language: Language,
+        onListening: () -> Unit,
+        onPartial: (String) -> Unit,
+        onProcessing: () -> Unit
+    ): TranscriptionResult =
         error("No device-validated model is configured")
 }
 
@@ -41,6 +55,11 @@ class SpeechRecognitionRepository(private val engine: SpeechRecognitionEngine) {
 
     fun canRecord(language: Language) = status(language) != SpeechModelStatus.UNAVAILABLE
 
-    suspend fun transcribe(language: Language, onListening: () -> Unit, onProcessing: () -> Unit) =
-        engine.transcribe(language, onListening, onProcessing)
+    suspend fun transcribe(
+        language: Language,
+        onListening: () -> Unit,
+        onPartial: (String) -> Unit,
+        onProcessing: () -> Unit
+    ) =
+        engine.transcribe(language, onListening, onPartial, onProcessing)
 }

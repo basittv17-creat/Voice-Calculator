@@ -50,6 +50,7 @@ private class LocalEngine(context: Context) : SpeechRecognitionEngine {
     override suspend fun transcribe(
         language: Language,
         onListening: () -> Unit,
+        onPartial: (String) -> Unit,
         onProcessing: () -> Unit
     ) = session.withLock {
         finishRequested = false
@@ -57,9 +58,39 @@ private class LocalEngine(context: Context) : SpeechRecognitionEngine {
             var captured: FloatArray? = null
             try {
                 val text = withRecognizer(language) { recognizer ->
-                    withContext(Dispatchers.Main.immediate) { onListening() }
-                    withContext(Dispatchers.IO) { captured = capture() }
-                    withContext(Dispatchers.Main.immediate) { onProcessing() }
+                    coroutineScope {
+                        // One preview at a time, at most two passes over bounded prefixes.
+                        val previewScope = this
+                        var preview: Job? = null
+                        var previewsStarted = 0
+                        withContext(Dispatchers.IO) {
+                            captured = capture(onStarted = {
+                                withContext(Dispatchers.Main.immediate) { onListening() }
+                            }, onVoicedFrame = { samples, count ->
+                                val due = previewsStarted < 2 && count >= RATE * (2 + previewsStarted * 3)
+                                if (due && count <= RATE * 8 && preview?.isCompleted != false && !finishRequested) {
+                                    previewsStarted++
+                                    val prefix = FloatArray(count) { samples[it] / 32768f }
+                                    preview = previewScope.launch(Dispatchers.Default) {
+                                        val partial = try {
+                                            decode(recognizer, prefix)
+                                        } catch (cancelled: CancellationException) {
+                                            throw cancelled
+                                        } catch (_: Exception) {
+                                            return@launch // Final inference still runs on the complete recording.
+                                        }
+                                        withContext(Dispatchers.Main.immediate) {
+                                            if (!finishRequested) onPartial(partial)
+                                        }
+                                    }.also { job -> job.invokeOnCompletion { prefix.fill(0f) } }
+                                }
+                            })
+                        }
+                        withContext(Dispatchers.Main.immediate) { onProcessing() }
+                        // Native decode may finish before cancellation takes effect. Join before
+                        // final decode so the recognizer never runs two streams concurrently.
+                        preview?.cancelAndJoin()
+                    }
                     decode(recognizer, requireNotNull(captured))
                 }
                 val other = if (language == Language.URDU) Language.HINDI else Language.URDU
@@ -72,7 +103,7 @@ private class LocalEngine(context: Context) : SpeechRecognitionEngine {
                         null // The primary transcription stays reviewable.
                     }
                 } else null
-                TranscriptionResult(text, language, alternative?.takeUnless { it == text })
+                TranscriptionResult(text, language, alternative)
             } finally {
                 captured?.fill(0f)
             }
@@ -106,6 +137,9 @@ private class LocalEngine(context: Context) : SpeechRecognitionEngine {
         } catch (failure: LinkageError) {
             mark(language, SpeechModelStatus.ENGINE_ERROR)
             throw IllegalStateException("Speech runtime unavailable", failure)
+        } catch (failure: OutOfMemoryError) {
+            mark(language, SpeechModelStatus.ENGINE_ERROR)
+            throw IllegalStateException("Insufficient memory for local speech", failure)
         } finally {
             recognizer.release()
         }
@@ -117,7 +151,10 @@ private class LocalEngine(context: Context) : SpeechRecognitionEngine {
 
     // One short shop phrase. Non-blocking reads let lifecycle cancellation release the mic.
     @SuppressLint("MissingPermission")
-    private suspend fun capture(): FloatArray {
+    private suspend fun capture(
+        onStarted: suspend () -> Unit,
+        onVoicedFrame: (ShortArray, Int) -> Unit
+    ): FloatArray {
         val channel = AudioFormat.CHANNEL_IN_MONO
         val encoding = AudioFormat.ENCODING_PCM_16BIT
         val minimum = AudioRecord.getMinBufferSize(RATE, channel, encoding)
@@ -130,6 +167,7 @@ private class LocalEngine(context: Context) : SpeechRecognitionEngine {
             currentCoroutineContext().ensureActive()
             recorder.startRecording()
             check(recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING)
+            onStarted()
             var offset = 0
             var speechFrames = 0
             var quietFrames = 0
@@ -150,6 +188,7 @@ private class LocalEngine(context: Context) : SpeechRecognitionEngine {
                     if (energy > 220 * FRAME) {
                         speechFrames++
                         quietFrames = 0
+                        if (speechFrames >= 8) onVoicedFrame(samples, offset)
                     } else quietFrames++
                     if (speechFrames >= 8 && quietFrames >= 60) break
                     if (speechFrames < 8 && offset >= RATE * 6) break

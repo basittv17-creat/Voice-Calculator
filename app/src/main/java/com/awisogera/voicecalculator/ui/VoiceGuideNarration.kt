@@ -1,7 +1,11 @@
 package com.awasigogera.voicecalculator.ui
 
 import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.media.MediaPlayer
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
@@ -13,7 +17,12 @@ import java.io.File
 import java.util.Locale
 import java.util.UUID
 
-internal enum class GuideAudioState { LOADING, READY, PLAYING, UNAVAILABLE }
+internal enum class GuideAudioState { LOADING, READY, PLAYING, FOCUS_BUSY, UNAVAILABLE }
+
+internal fun guideAudioResource(language: Language) = when (language) {
+    Language.URDU -> "guide_ur_pk"
+    Language.HINDI -> "guide_hi_in"
+}
 
 /** Fixed tutorial text only. Never pass bills, transcripts or user data to TTS. */
 internal fun guideNarration(language: Language) = language.pick(
@@ -31,6 +40,22 @@ internal class VoiceGuideNarration(
 ) {
     private val main = Handler(Looper.getMainLooper())
     private val appContext = context.applicationContext
+    private val audioManager = appContext.getSystemService(AudioManager::class.java)
+    private val attributes = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_MEDIA)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+        .build()
+    private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
+        if (change < 0) main.post { if (hasFocus && !disposed) stop() }
+    }
+    private val focusRequest = if (Build.VERSION.SDK_INT >= 26) {
+        AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+            .setAudioAttributes(attributes)
+            .setWillPauseWhenDucked(true)
+            .setOnAudioFocusChangeListener(focusListener, main)
+            .build()
+    } else null
+    private var hasFocus = false
     private var recording: MediaPlayer? = null
     private var engine: TextToSpeech? = null
     private val savedGuide = File(appContext.noBackupFilesDir, "fixed-v1-${language.tag}.wav")
@@ -61,16 +86,17 @@ internal class VoiceGuideNarration(
      * Missing resources are expected in the source-only milestone. No download is attempted.
      */
     private fun openBundledRecording(): Boolean {
-        val name = if (language == Language.URDU) "guide_ur_pk" else "guide_hi_in"
+        val name = guideAudioResource(language)
         val resource = appContext.resources.getIdentifier(name, "raw", appContext.packageName)
         val bundled = if (resource == 0) null else runCatching {
-            MediaPlayer.create(appContext, resource)
+            MediaPlayer.create(appContext, resource, attributes, AudioManager.AUDIO_SESSION_ID_GENERATE)
         }.getOrNull()
         val player = bundled ?: cachedPlayer() ?: return false
         recording = player
         player.setOnCompletionListener { completed ->
             if (!disposed && recording === completed && utterance != null) {
                 utterance = null
+                releaseFocus()
                 onState(GuideAudioState.READY)
             }
         }
@@ -90,6 +116,7 @@ internal class VoiceGuideNarration(
         if (!savedGuide.isFile) return null
         val player = MediaPlayer()
         return try {
+            player.setAudioAttributes(attributes)
             player.setDataSource(savedGuide.absolutePath)
             player.prepare()
             check(player.duration > 0)
@@ -126,6 +153,7 @@ internal class VoiceGuideNarration(
         ready = false
         pendingAuto = false
         runCatching { failed?.release() }
+        releaseFocus()
         onState(GuideAudioState.LOADING)
         openLocalTts()
     }
@@ -160,6 +188,7 @@ internal class VoiceGuideNarration(
                 onState(GuideAudioState.UNAVAILABLE)
                 return
             }
+            tts.setAudioAttributes(attributes)
             tts.setSpeechRate(0.90f)
             tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) = Unit
@@ -167,7 +196,7 @@ internal class VoiceGuideNarration(
                 @Deprecated("Platform callback")
                 override fun onError(utteranceId: String?) { finished(utteranceId, true) }
                 override fun onError(utteranceId: String?, errorCode: Int) { finished(utteranceId, true) }
-                override fun onStop(utteranceId: String?, interrupted: Boolean) { finished(utteranceId, false) }
+                override fun onStop(utteranceId: String?, interrupted: Boolean) { finished(utteranceId, false, stopped = true) }
             })
             ready = true
             onState(GuideAudioState.READY)
@@ -185,9 +214,41 @@ internal class VoiceGuideNarration(
         }
     }
 
+    @Suppress("DEPRECATION")
+    private fun acquireFocus(): Boolean {
+        if (hasFocus) return true
+        val manager = audioManager ?: return false
+        hasFocus = runCatching {
+            val result = if (Build.VERSION.SDK_INT >= 26 && focusRequest != null) {
+                manager.requestAudioFocus(focusRequest)
+            } else {
+                manager.requestAudioFocus(focusListener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+            }
+            result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        }.getOrDefault(false)
+        return hasFocus
+    }
+
+    @Suppress("DEPRECATION")
+    private fun releaseFocus() {
+        if (!hasFocus) return
+        hasFocus = false
+        runCatching {
+            if (Build.VERSION.SDK_INT >= 26 && focusRequest != null) {
+                audioManager?.abandonAudioFocusRequest(focusRequest)
+            } else {
+                audioManager?.abandonAudioFocus(focusListener)
+            }
+        }
+    }
+
     fun play() {
         if (disposed || !ready || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
         pendingAuto = false
+        if (!acquireFocus()) {
+            onState(GuideAudioState.FOCUS_BUSY)
+            return
+        }
         val id = UUID.randomUUID().toString()
         val player = recording
         if (player != null) {
@@ -201,7 +262,7 @@ internal class VoiceGuideNarration(
             }
             return
         }
-        val tts = engine ?: return
+        val tts = engine ?: run { releaseFocus(); return }
         discardSynthesis()
         utterance = id
         onState(GuideAudioState.PLAYING)
@@ -214,20 +275,21 @@ internal class VoiceGuideNarration(
         }
     }
 
-    private fun finished(id: String?, failed: Boolean) {
+    private fun finished(id: String?, failed: Boolean, stopped: Boolean = false) {
         main.post {
             val pending = synthesis
             if (pending != null && pending.first == id) {
                 val file = pending.second
-                if (!failed && !disposed && file.length() in 45L..8_388_608L) file.renameTo(savedGuide)
+                if (!failed && !stopped && !disposed && file.length() in 45L..8_388_608L) file.renameTo(savedGuide)
                 discardSynthesis()
                 return@post
             }
             if (!disposed && id != null && utterance == id) {
                 utterance = null
+                releaseFocus()
                 onState(if (failed) GuideAudioState.UNAVAILABLE else GuideAudioState.READY)
                 if (failed) ready = false
-                else if (recording == null) engine?.let(::cacheLesson)
+                else if (!stopped && recording == null) engine?.let(::cacheLesson)
             }
         }
     }
@@ -241,6 +303,7 @@ internal class VoiceGuideNarration(
         recording?.let { player ->
             runCatching { if (player.isPlaying) player.pause(); player.seekTo(0) }
         }
+        releaseFocus()
         if (!disposed && ready && wasPlaying) onState(GuideAudioState.READY)
     }
 
@@ -257,5 +320,6 @@ internal class VoiceGuideNarration(
         discardSynthesis()
         runCatching { engine?.shutdown() }
         engine = null
+        releaseFocus()
     }
 }

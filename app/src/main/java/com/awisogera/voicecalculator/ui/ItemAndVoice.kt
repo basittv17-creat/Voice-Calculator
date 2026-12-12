@@ -147,7 +147,7 @@ internal fun VoiceScreen(model: BillViewModel, onMicrophone: () -> Unit, onGuide
     val ready = model.speech.canRecord(language)
     val visibleState = if (!ready && state == VoiceInputState.Idle) VoiceInputState.ModelUnavailable else state
     val active = state == VoiceInputState.Preparing ||
-        state == VoiceInputState.Listening || state == VoiceInputState.Processing
+        state is VoiceInputState.Listening || state == VoiceInputState.Processing
     val modelStates by model.speech.modelStates.collectAsState()
     val modelStatus = modelStates[language] ?: SpeechModelStatus.UNAVAILABLE
     Form {
@@ -158,7 +158,14 @@ internal fun VoiceScreen(model: BillViewModel, onMicrophone: () -> Unit, onGuide
             TextButton(onClick = model::endPractice) { Text(language.pick("پریکٹس ختم کریں", "अभ्यास समाप्त करें")) }
         }
         Section(language.pick("آواز کا متن", "आवाज़ का पाठ"))
-        Text(language.pick("ریکارڈنگ مکمل ہونے پر متن ظاہر ہوگا۔", "रिकॉर्डिंग पूरी होने पर पाठ दिखेगा।"))
+        Text(language.pick("بولتے ہوئے عارضی متن آ سکتا ہے۔ بل کے لیے آخری نتیجہ چیک کریں۔",
+            "बोलते समय अस्थायी पाठ दिख सकता है। बिल के लिए अंतिम परिणाम जाँचें।"))
+        if (state is VoiceInputState.Listening) state.provisional?.let { partial ->
+            Panel(mint) {
+                Text(language.pick("عارضی متن", "अस्थायी पाठ"), style = MaterialTheme.typography.titleSmall)
+                Text(partial, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            }
+        }
         Field(transcript, model::updateActiveTranscript, language.pick("متن دیکھیں یا درست کریں", "पाठ देखें या सुधारें"),
             limit = 1500, lines = 5, enabled = !active)
         Panel(mint) {
@@ -169,7 +176,7 @@ internal fun VoiceScreen(model: BillViewModel, onMicrophone: () -> Unit, onGuide
                 Spacer(Modifier.width(8.dp))
                 Text(if (transcript.isNotBlank()) language.pick("مزید یا دوبارہ بولیں", "और बोलें या फिर से बोलें") else language.text(Label.SPEAK))
             }
-            if (state == VoiceInputState.Listening) Button(onClick = model::finishVoice) {
+            if (state is VoiceInputState.Listening) Button(onClick = model::finishVoice) {
                 Text(language.pick("مکمل کریں اور جائزہ لیں", "समाप्त करें और देखें"))
             }
             if (active) TextButton(onClick = model::cancelVoice) {
@@ -212,31 +219,44 @@ private fun SpeechChoices(model: BillViewModel, result: com.awasigogera.voicecal
         listOfNotNull(result.text, result.alternativeText).distinct()
             .filter { it.length <= 1500 }.map { it to Batch.parse(it) }
     }
-    if (options.size == 1) Text(lang.pick("ایک ہی نتیجہ دستیاب ہے۔", "एक ही परिणाम उपलब्ध है।"))
-    if (options.size == 2) {
-        val primary = options[0].second.map { it.candidate }
-        val alternative = options[1].second.map { it.candidate }
-        val fieldsDiffer = primary.size != alternative.size || primary.zip(alternative).any { (a, b) ->
-            a.unit != b.unit || a.rateUnit != b.rateUnit || a.mode != b.mode ||
-                a.mentionedCurrency != b.mentionedCurrency ||
-                a.conflictingMarkers != b.conflictingMarkers ||
+    if (options.size == 1) {
+        Text(if (result.alternativeText == result.text) lang.pick("دونوں ماڈلز نے ایک ہی متن دیا۔", "दोनों मॉडलों ने एक ही पाठ दिया।")
+        else lang.pick("دوسرے ماڈل سے قابلِ جائزہ متن دستیاب نہیں۔", "दूसरे मॉडल से समीक्षा योग्य पाठ उपलब्ध नहीं है।"))
+    }
+    val differingRows = if (options.size == 2) {
+        val first = options[0].second.map { it.candidate }
+        val second = options[1].second.map { it.candidate }
+        (0 until maxOf(first.size, second.size)).filter { index ->
+            val a = first.getOrNull(index)
+            val b = second.getOrNull(index)
+            a == null || b == null || !a.name.equals(b.name, ignoreCase = true) ||
+                a.unit != b.unit || a.rateUnit != b.rateUnit || a.mode != b.mode ||
+                a.mentionedCurrency != b.mentionedCurrency || a.conflictingMarkers != b.conflictingMarkers ||
                 a.quantity?.stripTrailingZeros() != b.quantity?.stripTrailingZeros() ||
                 a.price?.stripTrailingZeros() != b.price?.stripTrailingZeros()
         }
-        if (fieldsDiffer) ErrorText(lang.pick(
-            "دونوں نتائج میں آئٹمز کی تعداد، مقدار، اکائی یا قیمت کی تشریح مختلف ہے۔ اصل الفاظ سے ملا کر انتخاب کریں۔",
-            "दोनों परिणामों में वस्तुओं की संख्या, मात्रा, इकाई या कीमत की व्याख्या अलग है। मूल शब्दों से मिलाकर चुनें।"
-        ))
-    }
+    } else emptyList()
+    if (differingRows.isNotEmpty()) ErrorText(lang.pick(
+        "نشان زدہ قطاروں میں نام یا اس کا رسم الخط، مقدار، اکائی یا قیمت مختلف ہو سکتی ہے۔ اصل الفاظ سے ملا کر انتخاب کریں۔",
+        "चिह्नित पंक्तियों में नाम या उसकी लिपि, मात्रा, इकाई या कीमत अलग हो सकती है। मूल शब्दों से मिलाकर चुनें।"
+    ))
     for ((text, rows) in options) {
         val items = rows.mapNotNull { it.item(currency) }
         Panel {
             Text(text)
             Text(lang.text(Label.ITEM_LIST) + " · " + rows.size)
-            rows.forEach { row ->
+            rows.forEachIndexed { index, row ->
                 val item = row.item(currency)
-                if (item == null) ErrorText(row.raw + " · " + lang.text(Label.REVIEW_WARNING))
-                else Text(item.name + " · " + item.quantity.toPlainString() + " " + item.unitLabel(lang) +
+                if (index in differingRows) Text(lang.pick("فرق والی قطار", "अलग पंक्ति"),
+                    style = MaterialTheme.typography.labelMedium)
+                if (item == null) {
+                    val candidate = row.candidate
+                    val details = listOfNotNull(candidate.name.takeIf { it.isNotBlank() },
+                        candidate.quantity?.toPlainString(), candidate.unit?.label(lang),
+                        candidate.price?.toPlainString(), candidate.mentionedCurrency?.name)
+                    if (details.isNotEmpty()) Text(details.joinToString(" · "))
+                    ErrorText(row.raw + " · " + lang.text(Label.REVIEW_WARNING))
+                } else Text(item.name + " · " + item.quantity.toPlainString() + " " + item.unitLabel(lang) +
                     " · " + item.price.toPlainString() + " " +
                     (if (item.mode == PriceMode.LINE_TOTAL) lang.text(Label.LINE_PRICE) else "/" + item.rateUnit.label(lang)) +
                     " = " + model.settings.amount(item.lineTotal(currency), currency))

@@ -2,6 +2,8 @@
 
 package com.awasigogera.voicecalculator.ui
 
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -21,7 +23,10 @@ internal fun VoiceGuide(language: Language, select: (Language) -> Unit, requeste
     val prefs = remember(context) { context.getSharedPreferences("voice-guide", 0) }
     var firstUse by rememberSaveable { mutableStateOf(!prefs.getBoolean("guide-v1-seen", false)) }
     if (!firstUse && !requested) return
-    val lifecycle = (context as? LifecycleOwner)?.lifecycle
+    val lifecycle = remember(context) {
+        generateSequence<Context>(context) { (it as? ContextWrapper)?.baseContext }
+            .filterIsInstance<LifecycleOwner>().firstOrNull()?.lifecycle
+    }
     var audioState by remember(language) { mutableStateOf(GuideAudioState.LOADING) }
     var narrator by remember(language) { mutableStateOf<VoiceGuideNarration?>(null) }
     DisposableEffect(context, language, lifecycle) {
@@ -51,7 +56,7 @@ internal fun VoiceGuide(language: Language, select: (Language) -> Unit, requeste
                     }
                 }
                 Actions {
-                    OutlinedButton(enabled = audioState == GuideAudioState.READY || audioState == GuideAudioState.PLAYING,
+                    OutlinedButton(enabled = audioState in setOf(GuideAudioState.READY, GuideAudioState.PLAYING, GuideAudioState.FOCUS_BUSY),
                         onClick = { narrator?.play() }) {
                         Text(language.pick("رہنمائی سنیں / دوبارہ سنیں", "निर्देश सुनें / फिर सुनें"))
                     }
@@ -60,6 +65,10 @@ internal fun VoiceGuide(language: Language, select: (Language) -> Unit, requeste
                     }
                 }
                 if (audioState == GuideAudioState.LOADING) Text(language.pick("مقامی آواز تلاش کی جا رہی ہے۔", "स्थानीय आवाज़ खोजी जा रही है।"))
+                if (audioState == GuideAudioState.FOCUS_BUSY) Text(language.pick(
+                    "اس وقت آواز نہیں چل سکی۔ دوبارہ سننے کا بٹن دبائیں۔",
+                    "अभी आवाज़ नहीं चल सकी। फिर सुनें बटन दबाएँ।"
+                ))
                 if (audioState == GuideAudioState.UNAVAILABLE) Text(language.pick("مقامی آواز دستیاب نہیں۔ نیچے تحریری رہنمائی پڑھیں۔", "स्थानीय आवाज़ उपलब्ध नहीं है। नीचे लिखे निर्देश पढ़ें।"))
                 Text(guideNarration(language))
                 Text(language.pick("۱۔ چیز کا نام، مقدار، اکائی اور قیمت واضح بولیں۔",

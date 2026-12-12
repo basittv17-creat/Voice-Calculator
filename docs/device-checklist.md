@@ -73,3 +73,9 @@
 - In Urdu and Hindi, tap the Home microphone. Check permission denial/revocation, model preparation, capture, Stop, cancel, background/rotation and another utterance. Validate unsupported-device and low-memory fallback, and verify that leaving the foreground closes the microphone.
 - Speak the rice/flour examples in Section 24.3. Confirm ordered names, 1 kg and 2 kg, and PKR 600 for explicit line totals. Repeat with bare price markers, choose line totals for PKR 600 and per-kg rates for PKR 1,000. Compare current bill, PDF, CSV and XLSX, and try confirming the same rows again.
 - Check the guide with and without a compatible local TTS voice. Record native pronunciation and first-use airplane-mode playback separately when bundled narration becomes available.
+
+## Section 25 partial transcript and guide
+
+- With each language installed, say a phrase long enough to pass both preview thresholds. Check that real provisional text can appear during capture, remains separate from the editable text and disappears when finishing or cancelling. Measure capture responsiveness while the local decoder works. Retry with a very short phrase and with a slow device where a preview may be skipped.
+- During preview, cancel, use Back, leave the app or rotate. Check that no late update enters any new session and that previously accepted text and pending rows remain untouched. Verify that final recognition uses the complete clip and that both language results can be compared without auto-posting.
+- Replay the guide, interrupt it with another audio app and try again. Check that pause, language switch and dismissal stop the old audio. Check local TTS and text fallback in airplane mode. Bundled first-use playback is still blocked by the two approved recordings.

@@ -20,6 +20,7 @@ data class ReviewRow(
         correction?.let { return it }
         val c = candidate
         if (c.conflictingMarkers || c.mentionedCurrency?.let { it != currency } == true) return null
+        if (alternative != null && c.mode != null && c.mode != alternative) return null
         val mode = c.mode ?: alternative ?: return null
         val unit = c.unit ?: return null
         if (unit == UnitType.OTHER || !unit.compatible(c.rateUnit ?: unit)) return null
@@ -37,8 +38,10 @@ data class ReviewRow(
 
 object Batch {
     private val boundary = Regex(
-        """(?i)(?:روپے|روپیہ|روپیے|रुपये|रुपए|रुपया|rupees?|rupay|rupaye|rs)(?![\p{L}\p{M}])(?:[ ،,۔।.]+(?:اور |और |and |aur )?)?|[؛;\n]+|(?<!\d)[،,]|[،,](?!\d)"""
+        """(?i)(?<![\p{L}\p{M}])(?:روپے|روپیہ|روپیے|रुपये|रुपए|रुपया|रूपये|rupees?|rupaye?|rupe|pkr|inr|usd|aed|rs)(?![\p{L}\p{M}])(?:[ ،,۔।.]+(?:اور |और |and |aur )?)?|[؛;\n]+|(?<!\d)[،,]|[،,](?!\d)"""
     )
+
+    private val trailingConnector = Regex("""(?i)\s+(?:اور|और|and|aur)$""")
 
     fun parse(source: String, session: String = UUID.randomUUID().toString()): List<ReviewRow> {
         require(source.length <= 1500)
@@ -53,8 +56,8 @@ object Batch {
             if (rows.size >= 49) break
             val end = match.range.last + 1
             val part = source.substring(start, end)
-            val clean = part.trim().removeSuffix("اور").removeSuffix("और").removeSuffix("and")
-                .removeSuffix("aur").trim().trimEnd(',', '،', '۔', '।', '.')
+            val clean = part.trim().replace(trailingConnector, "")
+                .trimEnd(',', '،', '۔', '।', '.').trimEnd()
             val parsed = BillParser.parse(clean)
             if (match.value.first() in "؛;\n" ||
                 (parsed.quantity != null && parsed.unit != null && parsed.price != null && parsed.name.isNotBlank())) {

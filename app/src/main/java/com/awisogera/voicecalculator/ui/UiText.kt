@@ -60,7 +60,7 @@ fun Language.voiceState(state: VoiceInputState) = when (state) {
     VoiceInputState.PermissionDenied -> pick("مائیک کی اجازت نہیں ملی۔ فون کی سیٹنگز سے اجازت دے سکتے ہیں۔",
         "माइक की अनुमति नहीं मिली। फ़ोन की सेटिंग से अनुमति दे सकते हैं।")
     VoiceInputState.Preparing -> pick("آف لائن ماڈل کھولا جا رہا ہے…", "ऑफ़लाइन मॉडल खोला जा रहा है…")
-    VoiceInputState.Listening -> pick("سن رہا ہے…", "सुन रहा है…")
+    is VoiceInputState.Listening -> pick("سن رہا ہے…", "सुन रहा है…")
     VoiceInputState.Processing -> pick("متن تیار ہو رہا ہے…", "टेक्स्ट तैयार हो रहा है…")
     VoiceInputState.ModelUnavailable -> pick("تصدیق شدہ آف لائن ماڈل نصب نہیں۔", "सत्यापित ऑफ़लाइन मॉडल स्थापित नहीं है।")
     VoiceInputState.Error -> pick("آواز سے متن حاصل نہیں ہو سکا۔", "आवाज़ से टेक्स्ट नहीं मिल सका।")

@@ -21,3 +21,5 @@ The source uses the installed Android TTS service for fixed, non-personal tutori
 Fixed bundled tutorial narration, if added later, is played from app resources without passing any bill or transcript to playback. The existing installed non-network TTS fallback receives only the fixed tutorial script. No bundled audio is present in this source milestone.
 
 Only the fixed script is passed to installed offline TTS and may be stored in private no-backup storage for replay. Clearing app data removes it. Practice text stays separate from the durable bill workspace.
+
+Section 25 provisional recognition uses bounded copies of captured PCM in memory on the same local recognizer. Provisional text is transient. It does not enter Room, the active transcript field or a bill. The guide is not shown during recording or model initialization and relinquishes playback focus on completion, lifecycle pause or interruption.

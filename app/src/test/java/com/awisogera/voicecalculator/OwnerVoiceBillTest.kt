@@ -56,6 +56,31 @@ class OwnerVoiceBillTest {
         }
     }
 
+    @Test fun fourKilosKeepTheirQuantityInEitherExplicitPriceMode() {
+        val examples = listOf(
+            Triple("آٹا", "آٹا چار کلو کل قیمت سو روپے", "آٹا چار کلو فی کلو سو روپے"),
+            Triple("आटा", "आटा चार किलो कुल कीमत सौ रुपये", "आटा चार किलो प्रति किलो सौ रुपये")
+        )
+        for ((name, fullPrice, unitPrice) in examples) {
+            for ((text, mode, expected) in listOf(
+                Triple(fullPrice, PriceMode.LINE_TOTAL, "100.00"),
+                Triple(unitPrice, PriceMode.PER_UNIT, "400.00")
+            )) {
+                val row = Batch.parse(text).single()
+                val (bill, remaining) = Batch.apply(Draft(), listOf(row.copy(selected = true)))
+                val item = bill.items.single()
+                assertEquals(name, item.name)
+                assertEquals(mode, item.mode)
+                assertEquals(UnitType.KG, item.unit)
+                assertEquals("4", item.quantity.toPlainString())
+                assertEquals(Currency.PKR, bill.currency)
+                assertEquals(expected, totals(bill).grandTotal.toPlainString())
+                assertTrue(remaining.isEmpty())
+                assertEquals(bill, Batch.apply(bill, listOf(row.copy(selected = true))).first)
+            }
+        }
+    }
+
     @Test fun exportPreservesTwoLineTotalsAndNumericQuantities() {
         fixtures.forEach { fixture ->
             val rows = Batch.parse(fixture.explicit).map { it.copy(selected = true) }

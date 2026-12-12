@@ -416,7 +416,11 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
         pending = pending + Batch.parse(text)
     }
 
-    fun finishVoice() = speech.finish()
+    fun finishVoice() {
+        if (voiceState !is VoiceInputState.Listening) return
+        voiceState = VoiceInputState.Processing
+        speech.finish()
+    }
 
     fun cancelVoice() {
         generation++
@@ -426,7 +430,7 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
     }
 
     fun stopMicrophone() {
-        if (voiceState == VoiceInputState.Preparing || voiceState == VoiceInputState.Listening ||
+        if (voiceState == VoiceInputState.Preparing || voiceState is VoiceInputState.Listening ||
             voiceState == VoiceInputState.Processing) cancelVoice()
     }
 
@@ -442,7 +446,9 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
         voiceJob = viewModelScope.launch {
             try {
                 val result = speech.transcribe(language, onListening = {
-                    if (request == generation) voiceState = VoiceInputState.Listening
+                    if (request == generation) voiceState = VoiceInputState.Listening()
+                }, onPartial = { text ->
+                    if (request == generation) voiceState = voiceState.withProvisional(text)
                 }, onProcessing = {
                     if (request == generation) voiceState = VoiceInputState.Processing
                 })

@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.awasigogera.voicecalculator.BuildConfig
 import com.awasigogera.voicecalculator.domain.*
 import com.awasigogera.voicecalculator.export.ExportFormat
+import com.awasigogera.voicecalculator.voice.VoiceInputState
 
 @Composable
 fun CalculatorUi(
@@ -55,7 +56,12 @@ fun CalculatorUi(
                 }
                 return@MaterialTheme
             }
-            VoiceGuide(language, { model.writeSettings(settings.copy(language = it)) }, showVoiceGuide, onPractice = model::beginPractice) { showVoiceGuide = false }
+            val voiceState = model.voiceState
+            if (voiceState !is VoiceInputState.Listening && voiceState != VoiceInputState.Preparing &&
+                voiceState != VoiceInputState.Processing && voiceState != VoiceInputState.RequestingPermission) {
+                VoiceGuide(language, { model.writeSettings(settings.copy(language = it)) }, showVoiceGuide,
+                    onPractice = model::beginPractice) { showVoiceGuide = false }
+            }
             Scaffold(
                 snackbarHost = { SnackbarHost(snackbar) },
                 topBar = { CalculatorTopBar(model, onShare) },

@@ -61,13 +61,18 @@ internal fun BatchReview(model: BillViewModel) {
                 Actions {
                     TextButton(onClick = { model.reviewRow(row) }) { Text(lang.text(Label.EDIT)) }
                     TextButton(onClick = { model.revise(row, emptyList()) }) { Text(lang.text(Label.DELETE)) }
-                    if ('\n' in row.text) TextButton(onClick = {
-                        model.revise(row, Batch.parse(row.text).map { it.copy(raw = row.raw) })
+                    if (row.text.lines().count { it.isNotBlank() } > 1) TextButton(onClick = {
+                        val parts = Batch.parse(row.text)
+                        if (parts.size > 1) model.revise(row, parts.map {
+                            it.copy(raw = row.raw, start = row.start, end = row.end)
+                        })
                     }) { Text(lang.pick("تقسیم", "बाँटें")) }
                     val next = rows.getOrNull(index + 1)
                     if (next != null && row.text.length + next.text.length < 1500) TextButton(onClick = {
-                        model.revise(row, listOf(ReviewRow(row.id, row.start, next.end,
-                            row.raw + " " + next.raw, row.text + " " + next.text)), 2)
+                        val combinedRaw = if (row.raw == next.raw && row.start == next.start &&
+                            row.end == next.end) row.raw else row.raw + "\n" + next.raw
+                        model.revise(row, listOf(ReviewRow(row.id, 0, combinedRaw.length,
+                            combinedRaw, row.text + " " + next.text)), 2)
                     }) { Text(lang.pick("اگلی سے ملائیں", "अगली से मिलाएँ")) }
                 }
             }

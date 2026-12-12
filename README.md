@@ -2,7 +2,7 @@
 
 A local-first Android bill calculator for Pakistani Urdu and Hindi. The Kotlin and Compose source on `main` implements manual bill creation, decimal calculations, Room history, transcript-to-item review, and PDF, print, share, CSV, and XLSX. Urdu uses RTL layout and Hindi uses LTR.
 
-**Current Section 24 estimate:** 84% overall, 93% across source workstreams B–H, and 0% Android device acceptance. The pinned Urdu and Hindi Shruti packs and sherpa-onnx runtime are stored as real files on `main`. The normal app source bundles both and selects the language locally on supported ARM64 phones. No model initialization, recognition, or airplane-mode trial has run. See [asset evidence](docs/speech-models.md#section-24-bundled-models) and the [device checklist](docs/device-checklist.md).
+**Current Section 25 coding estimate:** 83/85 weighted points (98% rounded, 2% remaining), excluding mobile acceptance. Both real Shruti packs remain bundled and checksum-verified. The Kotlin source now supports provisional local text during capture via bounded prefix decoding. The required licensed, pronunciation-reviewed tutorial recordings remain pending. Mobile acceptance is a separate phase at 0%. See the [source tracker](MASTER_COMMAND.md#256-source-milestone) and [device checklist](docs/device-checklist.md).
 
 ## Project setup for a future authorized build
 
@@ -46,7 +46,7 @@ The Android source-set configuration selects the bundled engine when the verifie
 
 ## Continuous billing
 
-Speak or type a short multi-item utterance. Check each transcript segment, resolve ambiguous prices and select the rows to post. Another recording appends a separate session. Edit a pending phrase, insert a newline to split, or merge the next row. Each batch confirmation previews the subtotal and supports undo. The offline engine captures up to 15 seconds per utterance and shows the text after decoding. Continue a longer bill with another utterance.
+Speak or type a short multi-item utterance. Check each transcript segment, resolve ambiguous prices and select the rows to post. Another recording appends a separate session. Edit a pending phrase, insert a newline to split, or merge the next row. Each batch confirmation previews the subtotal and supports undo. The offline engine captures up to 15 seconds per utterance. It can display provisional text during capture, then decodes the complete clip for review. Continue a longer bill with another utterance.
 
 Gram/kilogram and mL/litre rate denominators support exact conversion. Full line prices are authoritative. Percent discounts round half-up once on the subtotal. Settings provide shop details and history backup/restore. Home offers optional recent/favorite suggestions. History shows daily totals by currency. Text, PDF, CSV and XLSX are available for export or sharing.
 
@@ -54,7 +54,7 @@ Historical Section 20 weights: A 100%, B 100%, C 100%, D 100%, E 60%, F 90%, G 1
 
 ## Section 21 voice review source milestone
 
-A local first-use Urdu/Hindi guide is shown and can be reopened on the voice screen. The editor previews both totals for ambiguous prices. The offline engine tries the two installed language packs sequentially on the same audio. The user chooses the transcript before editing or accepting rows. Differences in quantities, units, or prices are highlighted. This is bounded utterance decoding. See Section 24 for current asset and device evidence.
+A local first-use Urdu/Hindi guide is shown and can be reopened on the voice screen. The editor previews both totals for ambiguous prices. The offline engine tries the two installed language packs sequentially on the same audio. The user chooses the transcript before editing or accepting rows. Differences in quantities, units, or prices are highlighted. The alternate model decodes the final utterance. See Sections 24 and 25 for asset and source evidence.
 
 ## Section 22 spoken tutorial source
 
@@ -62,7 +62,7 @@ First launch attempts to narrate the fixed Urdu/Hindi tutorial using an already-
 
 ### Guided practice and batch review follow-up
 
-The guide can open a separate practice session using microphone input when the local engine can record, or typed/sample text otherwise. Editable candidate fields and explicit confirmation compare the two demo items and PKR 600 against the expected result; no real bill is changed. Currency-ended complete clauses can be reviewed separately even without line breaks; uncertain boundaries stay editable as a whole. Repeated recording appends instead of replacing prior text. Bundled narration and live partial recognition remain pending. Tests remain source-only.
+The guide can open a separate practice session using microphone input when the local engine can record, or typed/sample text otherwise. Editable candidate fields and explicit confirmation compare the two demo items and PKR 600 against the expected result; no real bill is changed. Currency-ended complete clauses can be reviewed separately even without line breaks; uncertain boundaries stay editable as a whole. Repeated recording appends instead of replacing prior text. Bundled narration remains pending. Provisional recognition is implemented in source and awaits device verification. Tests remain source-only.
 
 Batch review now permits explicit multi-row selection with separate unit/line-price choices, a selected monetary total, and snapshot-guarded application. Settings also opens the guide. The four-item fixtures and practice workflow require authorized runtime testing. See section 22.7 for current estimates.
 

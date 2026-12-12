@@ -150,7 +150,7 @@ internal fun VoiceInputButton(model: BillViewModel, onMicrophone: () -> Unit) {
     val language = model.settings.language
     val state = model.voiceState
     val available = model.speech.canRecord(language)
-    val enabled = !model.busy && state != VoiceInputState.Preparing && state != VoiceInputState.Listening && state != VoiceInputState.Processing &&
+    val enabled = !model.busy && state != VoiceInputState.Preparing && state !is VoiceInputState.Listening && state != VoiceInputState.Processing &&
         state != VoiceInputState.RequestingPermission
     val label = language.text(Label.MIC_ACTION)
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,

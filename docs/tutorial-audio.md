@@ -14,3 +14,9 @@ This environment exposed only a Hindi eSpeak voice, not a suitable Pakistani Urd
 After uninterrupted installed-voice playback the app requests local file synthesis of the fixed script. Only completed, size-bounded output is renamed to fixed-v1-{language tag}.wav in noBackupFilesDir. On subsequent guide openings the order is packaged resource, saved lesson, installed offline voice, then readable text. An interrupted save or unsupported engine can leave no reusable audio. Increment the file version when changing the lesson. This cache cannot supply first-run audio on phones without a compatible voice or bundled recording.
 
 First-use auto-play attempts are tracked separately for Urdu and Hindi until acknowledgement. An explicit retry button discards the unaccepted recognition result and starts a fresh microphone request, preserving previously accepted text and pending rows.
+
+## Section 25 playback and remaining asset gate
+
+Playback now requests transient Android audio focus, stops on focus loss and relinquishes focus on completion, dismissal, pause and failures. A denied focus request leaves the script visible and offers replay. The guide is excluded during microphone permission, preparation, capture and processing. An interrupted TTS callback cannot publish a cached recording.
+
+No bundled recording of either script was added. The available publisher MMS Hindi and Urdu checkpoints are CC BY-NC 4.0 and were therefore excluded from the commercial distribution path. No other exact-script audio with verified redistribution permission and native-speaker review for both languages was available here. The blocker is an approved recording or a commercially usable generator plus native pronunciation review. Installed non-network TTS, previously cached fixed lessons and readable text remain available according to the device. A new installation without a local voice still needs the approved bundled recordings for audible first use.

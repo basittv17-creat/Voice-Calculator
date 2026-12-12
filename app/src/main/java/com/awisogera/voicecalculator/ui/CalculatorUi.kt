@@ -64,16 +64,17 @@ fun CalculatorUi(
             }
             Scaffold(
                 snackbarHost = { SnackbarHost(snackbar) },
-                topBar = { CalculatorTopBar(model, onShare) },
+                topBar = { if (model.screen == Screen.HOME) VoiceBar(model) { showVoiceGuide = true } else CalculatorTopBar(model, onShare) },
                 bottomBar = {
-                    if (model.screen in listOf(Screen.HOME, Screen.HISTORY, Screen.SETTINGS)) {
+                    if (model.screen == Screen.HOME) VoiceControls(model, onMicrophone)
+                    else if (model.screen in listOf(Screen.HISTORY, Screen.SETTINGS)) {
                         CalculatorNavigation(model.screen, language, model::open)
                     }
                 }
             ) { insets ->
                 Box(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets).imePadding()) {
                     when (model.screen) {
-                        Screen.HOME -> Home(model, onMicrophone)
+                        Screen.HOME -> TranscriptSheet(model)
                         Screen.BILL_EDIT -> BillEditor(model)
                         Screen.ITEM -> key(model.editor) { EditItem(model) }
                         Screen.CHECKOUT -> Checkout(model, onExport, onShare, onPrint)

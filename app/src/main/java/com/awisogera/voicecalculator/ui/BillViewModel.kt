@@ -178,7 +178,7 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
 
     fun open(destination: Screen) {
         if (busy) return
-        if (screen == Screen.VOICE) cancelVoice()
+        if (screen == Screen.VOICE || screen == Screen.HOME) cancelVoice()
         if (destination != Screen.VOICE) practicing = false
         screen = destination
     }
@@ -270,6 +270,10 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
         if (next == draft) return
         undo = draft to pending
         draft = next
+        if (remaining.size < pending.size && calculationIds.isNotEmpty()) {
+            if (transcript == calculatedText) updateTranscript("")
+            calculationIds = emptySet()
+        }
         pending = remaining
     }
 
@@ -364,7 +368,7 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
     }
 
     fun voiceAction(permissionGranted: Boolean, requestPermission: () -> Unit) {
-        if (busy || screen != Screen.VOICE || voiceJob?.isActive == true || voiceState == VoiceInputState.RequestingPermission) return
+        if (busy || screen !in listOf(Screen.VOICE, Screen.HOME) || voiceJob?.isActive == true || voiceState == VoiceInputState.RequestingPermission) return
         when {
             !speech.canRecord(settings.language) -> voiceState = VoiceInputState.ModelUnavailable
             permissionGranted -> startVoice()
@@ -376,7 +380,7 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
     }
 
     fun microphoneResult(granted: Boolean) {
-        if (screen != Screen.VOICE || voiceState != VoiceInputState.RequestingPermission) return
+        if (screen !in listOf(Screen.VOICE, Screen.HOME) || voiceState != VoiceInputState.RequestingPermission) return
         if (granted) startVoice() else voiceState = VoiceInputState.PermissionDenied
     }
 
@@ -416,7 +420,22 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
         pending = pending + Batch.parse(text)
     }
 
+    var problem by mutableStateOf("")
+        private set
+    private var calculationIds = emptySet<String>()
+    private var calculatedText = ""
+    fun calculateSpeech() {
+        if (transcript.isBlank() || transcript == calculatedText && calculationIds.isNotEmpty()) return
+        val rows = Batch.parse(transcript)
+        val previous = calculationIds
+        calculationIds = rows.map { it.id }.toSet()
+        calculatedText = transcript
+        pending = pending.filterNot { it.id in previous } + rows.map { it.copy(selected = it.item(draft.currency) != null) }
+        undo = null
+    }
+
     fun finishVoice() {
+        if (voiceState == VoiceInputState.Preparing) return cancelVoice()
         if (voiceState !is VoiceInputState.Listening) return
         voiceState = VoiceInputState.Processing
         speech.finish()
@@ -441,6 +460,8 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
             return
         }
         val practice = practicing
+        problem = ""
+        speech.compare(screen == Screen.VOICE)
         voiceState = VoiceInputState.Preparing
         val request = ++generation
         voiceJob = viewModelScope.launch {
@@ -453,15 +474,29 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
                     if (request == generation) voiceState = VoiceInputState.Processing
                 })
                 if (result.language != language || result.text.length > 1500) error("Invalid transcript")
-                if (request != generation || screen != Screen.VOICE || practice != practicing) return@launch
+                if (request != generation || screen !in listOf(Screen.VOICE, Screen.HOME) || practice != practicing) return@launch
+                if (screen == Screen.HOME) {
+                    val combined = listOf(transcript, result.text).filter { it.isNotBlank() }.joinToString("\n")
+                    check(combined.length <= 1500) { "limit" }
+                    updateTranscript(combined)
+                    voiceState = VoiceInputState.Idle
+                    return@launch
+                }
                 val candidates = Batch.parse(result.text).map { it.candidate }
                 voiceState = if (candidates.isEmpty() || candidates.any {
                     it.name.isBlank() || it.quantity == null || it.unit == null || it.mode == null || it.price == null
                 }) VoiceInputState.NeedsCorrection(result) else VoiceInputState.Recognized(result)
             } catch (cancellation: CancellationException) {
                 throw cancellation
-            } catch (_: Exception) {
-                if (request == generation) voiceState = VoiceInputState.Error
+            } catch (e: Exception) {
+                if (request == generation) {
+                    problem = when {
+                        e is SecurityException -> "muted"
+                        e.message?.contains("memory") == true -> "memory"
+                        else -> e.message.orEmpty()
+                    }
+                    voiceState = VoiceInputState.Error
+                }
             }
         }
     }

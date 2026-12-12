@@ -105,7 +105,7 @@ internal fun CalculatorTopBar(model: BillViewModel, onShare: (ExportFormat) -> U
 }
 
 @Composable
-private fun LanguageMenu(settings: Settings, enabled: Boolean, select: (Language) -> Unit) {
+internal fun LanguageMenu(settings: Settings, enabled: Boolean, select: (Language) -> Unit) {
     val language = settings.language
     var open by remember { mutableStateOf(false) }
     Box(Modifier.padding(end = 8.dp)) {

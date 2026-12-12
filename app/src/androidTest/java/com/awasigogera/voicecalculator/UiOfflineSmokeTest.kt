@@ -9,6 +9,7 @@ import android.media.MediaRecorder
 import android.os.SystemClock
 import android.provider.Settings
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.*
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -48,11 +49,26 @@ class UiOfflineSmokeTest {
         assertAirplaneMode()
         assertTrue(context.getSharedPreferences("voice-guide", 0).edit().clear().commit())
         ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java)).use {
+            waitFor("Voice Calculator")
+            compose.onNodeWithTag("transcript").assertTextEquals("")
+            compose.onNodeWithTag("calculate").assertIsNotEnabled()
+            compose.onNodeWithTag("sheet").assertDoesNotExist()
+            compose.onNodeWithText("?").performClick()
             waitFor("آواز سے درست بل کیسے بنائیں؟")
             compose.onNode(hasText("हिन्दी") and hasClickAction()).performClick()
             waitFor("आवाज़ से सही बिल कैसे बनाएँ?")
             compose.onNode(hasText("समझ गया") and hasClickAction()).performClick()
             waitFor("Voice Calculator")
+            for (sample in listOf("چاول ایک کلو کل قیمت دو سو روپے، آٹا دو کلو کل قیمت چار سو روپے",
+                "चावल एक किलो कुल कीमत दो सौ रुपये, आटा दो किलो कुल कीमत चार सौ रुपये")) {
+                val field = compose.onNodeWithTag("transcript")
+                field.performTextReplacement("1")
+                field.performTextReplacement(sample)
+
+                repeat(2) { compose.onNodeWithTag("calculate").performClick() }
+                compose.onNodeWithTag("sheet").assertExists()
+                compose.onAllNodes(hasText("600.00 PKR") and hasAnyAncestor(hasTestTag("sheet"))).assertCountEquals(1)
+            }
         }
     }
 

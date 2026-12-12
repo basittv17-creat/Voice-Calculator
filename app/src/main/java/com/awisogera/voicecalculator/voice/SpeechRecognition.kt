@@ -25,6 +25,10 @@ internal fun VoiceInputState.withProvisional(text: String): VoiceInputState =
     else this
 
 interface SpeechRecognitionEngine {
+    val activity: StateFlow<Boolean> get() = MutableStateFlow(false)
+    var compareLanguages: Boolean
+        get() = false
+        set(value) {}
     val modelStates: StateFlow<Map<Language, SpeechModelStatus>>
     fun finish() = Unit
     suspend fun transcribe(
@@ -47,6 +51,8 @@ object UnavailableSpeechEngine : SpeechRecognitionEngine {
 }
 
 class SpeechRecognitionRepository(private val engine: SpeechRecognitionEngine) {
+    val activity = engine.activity
+    fun compare(enabled: Boolean) { engine.compareLanguages = enabled }
     fun finish() = engine.finish()
 
     val modelStates get() = engine.modelStates

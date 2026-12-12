@@ -27,9 +27,11 @@ fun localEngine(context: Context): SpeechRecognitionEngine =
 
 private const val RATE = 16000
 private const val FRAME = RATE / 50
-private const val MAX_FRAMES = 15 * 50
+private const val MAX_FRAMES = 25 * 50
 
-private class LocalEngine(context: Context) : SpeechRecognitionEngine {
+private class LocalEngine(private val context: Context) : SpeechRecognitionEngine {
+    override val activity = MutableStateFlow(false)
+    @Volatile override var compareLanguages = false
     private val assets = context.assets
     private val activityManager = context.getSystemService(ActivityManager::class.java)
     @Volatile private var finishRequested = false
@@ -57,9 +59,10 @@ private class LocalEngine(context: Context) : SpeechRecognitionEngine {
         withContext(Dispatchers.Default) {
             var captured: FloatArray? = null
             try {
+                val compare = compareLanguages
                 val text = withRecognizer(language) { recognizer ->
                     coroutineScope {
-                        // One preview at a time, at most two passes over bounded prefixes.
+                        // One preview at a time, bounded rolling schedule.
                         val previewScope = this
                         var preview: Job? = null
                         var previewsStarted = 0
@@ -67,9 +70,9 @@ private class LocalEngine(context: Context) : SpeechRecognitionEngine {
                             captured = capture(onStarted = {
                                 withContext(Dispatchers.Main.immediate) { onListening() }
                             }, onVoicedFrame = { samples, count ->
-                                val due = previewsStarted < 2 && count >= RATE * (2 + previewsStarted * 3)
-                                if (due && count <= RATE * 8 && preview?.isCompleted != false && !finishRequested) {
-                                    previewsStarted++
+                                val due = count >= RATE * (1 + previewsStarted * 2)
+                                if (due && preview?.isCompleted != false && !finishRequested) {
+                                    previewsStarted = count / RATE / 2 + 1
                                     val prefix = FloatArray(count) { samples[it] / 32768f }
                                     preview = previewScope.launch(Dispatchers.Default) {
                                         val partial = try {
@@ -94,7 +97,7 @@ private class LocalEngine(context: Context) : SpeechRecognitionEngine {
                     decode(recognizer, requireNotNull(captured))
                 }
                 val other = if (language == Language.URDU) Language.HINDI else Language.URDU
-                val alternative = if (other in supported) {
+                val alternative = if (compare && other in supported) {
                     try {
                         withRecognizer(other) { decode(it, requireNotNull(captured)) }
                     } catch (cancelled: CancellationException) {
@@ -105,6 +108,7 @@ private class LocalEngine(context: Context) : SpeechRecognitionEngine {
                 } else null
                 TranscriptionResult(text, language, alternative)
             } finally {
+                activity.value = false
                 captured?.fill(0f)
             }
         }
@@ -119,7 +123,10 @@ private class LocalEngine(context: Context) : SpeechRecognitionEngine {
             val memory = ActivityManager.MemoryInfo()
             activityManager?.getMemoryInfo(memory)
             check(!memory.lowMemory) { "Android reports low memory" }
-            openRecognizer(supported.getValue(language))
+            val start = android.os.SystemClock.elapsedRealtime()
+            openRecognizer(supported.getValue(language)).also {
+                android.util.Log.i("VoicePCM", "ready ${language.tag} abi=${Build.SUPPORTED_ABIS.firstOrNull()} ms=${android.os.SystemClock.elapsedRealtime()-start}")
+            }
         } catch (failure: Exception) {
             mark(language, SpeechModelStatus.ENGINE_ERROR)
             throw failure
@@ -160,44 +167,73 @@ private class LocalEngine(context: Context) : SpeechRecognitionEngine {
         val minimum = AudioRecord.getMinBufferSize(RATE, channel, encoding)
         require(minimum > 0)
         val samples = ShortArray(FRAME * MAX_FRAMES)
-        val recorder = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, RATE, channel,
-            encoding, maxOf(minimum, FRAME * 16))
+        if (context.getSystemService(android.media.AudioManager::class.java)?.isMicrophoneMute == true) error("muted")
+        fun start(source: Int): AudioRecord {
+            val rec = AudioRecord(source, RATE, channel, encoding, maxOf(minimum, FRAME * 32))
+            try {
+                check(rec.state == AudioRecord.STATE_INITIALIZED)
+                rec.startRecording()
+                check(rec.recordingState == AudioRecord.RECORDSTATE_RECORDING)
+                return rec
+            } catch (e: Exception) {
+                rec.release()
+                throw e
+            }
+        }
+        currentCoroutineContext().ensureActive()
+        var recorder = try { start(MediaRecorder.AudioSource.VOICE_RECOGNITION) }
+            catch (e: SecurityException) { throw e }
+            catch (_: Exception) { start(MediaRecorder.AudioSource.MIC) }
+        val gate = ActivityGate()
+        var offset = 0
+        var speechFrames = 0
+        var since = android.os.SystemClock.elapsedRealtime()
         try {
-            check(recorder.state == AudioRecord.STATE_INITIALIZED)
-            currentCoroutineContext().ensureActive()
-            recorder.startRecording()
-            check(recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING)
             onStarted()
-            var offset = 0
-            var speechFrames = 0
             var quietFrames = 0
-            withTimeoutOrNull(17000L) {
+            withTimeoutOrNull(30000L) {
                 while (offset < samples.size) {
                     ensureActive()
                     if (finishRequested) break
                     val count = recorder.read(samples, offset, FRAME - offset % FRAME, AudioRecord.READ_NON_BLOCKING)
-                    check(count >= 0)
+                    val stalled = android.os.SystemClock.elapsedRealtime()-since > 1600 && offset == 0
+                    if ((count < 0 && offset == 0 || stalled || offset == RATE && gate.peak == 0) &&
+                        recorder.audioSource != MediaRecorder.AudioSource.MIC) {
+                        recorder.release()
+                        recorder = start(MediaRecorder.AudioSource.MIC)
+                        offset = 0
+                        since = android.os.SystemClock.elapsedRealtime()
+                        continue
+                    }
+                    if (count < 0 || stalled) {
+                        android.util.Log.w("VoicePCM", "read=$count")
+                        error("frames")
+                    }
                     if (count == 0) {
                         delay(8)
                         continue
                     }
                     offset += count
                     if (offset % FRAME != 0) continue
-                    var energy = 0
-                    for (i in offset - FRAME until offset) energy += abs(samples[i].toInt())
-                    if (energy > 220 * FRAME) {
+                    val hit = gate.feed(samples, offset)
+                    activity.value = gate.active
+                    if (hit) {
                         speechFrames++
                         quietFrames = 0
-                        if (speechFrames >= 8) onVoicedFrame(samples, offset)
+                        if (speechFrames >= 5) onVoicedFrame(samples, offset)
                     } else quietFrames++
-                    if (speechFrames >= 8 && quietFrames >= 60) break
-                    if (speechFrames < 8 && offset >= RATE * 6) break
+                    if (speechFrames >= 5 && quietFrames >= 150) break
+                    if (speechFrames < 5 && offset >= RATE * 12) break
                 }
                 true
             } ?: error("Audio input stalled")
-            check(speechFrames >= 8)
+            if (offset == 0) error("frames")
+            if (gate.peak == 0) error("muted")
+            if (speechFrames < 5) error("quiet")
             return FloatArray(offset) { samples[it] / 32768f }
         } finally {
+            activity.value = false
+            android.util.Log.i("VoicePCM", "frames=${offset/FRAME} voiced=$speechFrames peak=${gate.peak} rms=${gate.rms.toInt()} floor=${gate.floor.toInt()}")
             try {
                 if (recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING) recorder.stop()
             } finally {
@@ -226,10 +262,12 @@ private class LocalEngine(context: Context) : SpeechRecognitionEngine {
         val stream = recognizer.createStream()
         try {
             stream.acceptWaveform(samples, RATE)
+            val start = android.os.SystemClock.elapsedRealtime()
             recognizer.decode(stream)
+            android.util.Log.i("VoicePCM", "audioMs=${samples.size/16} decodeMs=${android.os.SystemClock.elapsedRealtime()-start}")
             currentCoroutineContext().ensureActive()
             return recognizer.getResult(stream).text.trim()
-                .also { check(it.isNotEmpty() && it.length <= 1500) }
+                .also { check(it.isNotEmpty() && it.length <= 1500) { "empty" } }
         } finally {
             stream.release()
         }

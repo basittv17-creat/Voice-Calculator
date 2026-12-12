@@ -22,7 +22,7 @@ internal fun VoiceGuide(language: Language, select: (Language) -> Unit, requeste
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("voice-guide", 0) }
     var firstUse by rememberSaveable { mutableStateOf(!prefs.getBoolean("guide-v1-seen", false)) }
-    if (!firstUse && !requested) return
+    if (!requested) return
     val lifecycle = remember(context) {
         generateSequence<Context>(context) { (it as? ContextWrapper)?.baseContext }
             .filterIsInstance<LifecycleOwner>().firstOrNull()?.lifecycle

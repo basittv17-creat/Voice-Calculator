@@ -1181,3 +1181,16 @@ Section 25 source estimate is **83/85 weighted points across B–H (98% rounded 
 - H: Source audit covered microphone isolation, foreground lifecycle, offline permissions, private workspace, Room migration/save transaction, CSV/XLSX/PDF paths, localization and documentation. The workspace never contains provisional text. No app permissions, application ID, signing or database schema changed.
 
 Static checks and asset hashes are recorded separately from execution. No build, compiled test, model inference, emulator or phone test was run.
+
+
+---
+
+## 26. OWNER-REQUESTED GITHUB EMULATOR AND QUALITY GATE (12 December 2026)
+
+Preserve Sections 1–25, existing source, model assets, main-only history and source completion measurement. Owner requests automated GitHub Android quality assurance to reduce repeated physical testing. Add test infrastructure now; do not initiate a build, compiled tests, emulator, inference or temporary APK creation until separate owner authorization. No push-triggered builds or scheduled tests yet. Once authorized, the manual quality gate may create temporary standard debug/test APKs only inside the runner for instrumentation, never release signing, publication or uploaded app packages. No paid runner or paid service. Keep reports separate from source percentages.
+
+Added .github/workflows/android-quality-gate.yml with explicit dispatch authorization, pinned Gradle checksum, model asset verification, unit tests, lint, API35 Google APIs emulator, offline state and required instrumented tests with report artifacts; scripts/run-android-quality.sh, scripts/verify-speech-test-fixtures.py, and three instrumented test sources. Core checks real Android launch, Urdu/Hindi guide UI and OS AudioRecord frames, Room history, deterministic voice-state lifecycle and correct 600 PKR review/undo in both languages. Full suite additionally requires actual approved test-only speech WAVs and both packaged guide recordings, runs real pinned model inference and checks exact recognized item fields and totals. Missing files/ABI/failing or missing tests must fail rather than masquerade as passes. API35 x86_64 ARM translation is a candidate and must be demonstrated; no claim of actual ARM64 hardware coverage.
+
+Follow docs/android-quality-gate.md for authorization, coverage and explicit gaps. Expand real mic-to-UI, acoustic datasets (consented/licensed, distinct speakers/accents/noise, numeric exactness), UI regression, offline playback, lifecycle, resource/ABI and multi-device coverage as evidence allows. Keep all artifacts reports-only, no private customer audio, no production mock injection. Do not promise 1–2% bugs or 98–99% defect-free solely from test pass rate. Require all known critical tests to pass, track executed/failed/skipped and coverage, preserve final physical ARM64 acceptance gate. Keep Section 25 source estimate separate; tutorial MP3s and reviewed fixture corpus are not yet supplied. No test run or Build performed by this infrastructure commit.
+
+**End of Section 26.**

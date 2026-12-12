@@ -1,0 +1,104 @@
+name: Android quality gate (manual approval only)
+
+on:
+  workflow_dispatch:
+    inputs:
+      authorize_debug_test_build:
+        description: "I authorize a temporary debug build and emulator tests (not release/signing/publication)"
+        type: boolean
+        required: true
+        default: false
+      suite:
+        description: "Core checks or full speech gate (requires licensed fixtures and bundled guide audio)"
+        type: choice
+        options:
+          - core
+          - full
+        default: core
+
+permissions:
+  contents: read
+
+concurrency:
+  group: voice-calculator-quality-main
+
+jobs:
+  authorization:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require explicit authorization and main
+        env:
+          AUTHORIZED: ${{ inputs.authorize_debug_test_build }}
+        run: |
+          test "$GITHUB_REF" = refs/heads/main
+          test "$AUTHORIZED" = true || { echo "::error::Debug build and testing not authorized"; exit 1; }
+
+  quality:
+    needs: authorization
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    env:
+      QUALITY_SUITE: ${{ inputs.suite }}
+    steps:
+      - name: Checkout exact main revision
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Verify actual model assets, runtime and notices
+        run: python3 -B scripts/import-offline-speech.py --verify-only
+      - name: Check full-suite inputs before build
+        if: inputs.suite == 'full'
+        run: python3 -B scripts/verify-speech-test-fixtures.py
+      - name: Prepare pinned JDK and Gradle
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -x "$JAVA_HOME_17_X64/bin/java"
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+          curl --fail --location --retry 3 --proto '=https' --proto-redir '=https' \
+            https://services.gradle.org/distributions/gradle-9.3.1-bin.zip -o "$RUNNER_TEMP/gradle.zip"
+          echo "b266d5ff6b90eada6dc3b20cb090e3731302e553a27c5d3e4df1f0d76beaff06  $RUNNER_TEMP/gradle.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/gradle.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/gradle-9.3.1/bin" >> "$GITHUB_PATH"
+          rm "$RUNNER_TEMP/gradle.zip"
+      - name: Install official Android SDK and emulator image
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          test -x "$sdk"
+          (set +o pipefail; yes | "$sdk" --licenses >/dev/null)
+          "$sdk" "platforms;android-37" "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+      - name: Compile and run local regression tests and lint
+        run: gradle --no-daemon --stacktrace :app:testDebugUnitTest :app:lintDebug
+      - name: Prepare hardware-accelerated emulator
+        run: |
+          test -e /dev/kvm || { echo "::error::KVM is unavailable"; exit 1; }
+          sudo chmod a+rw /dev/kvm
+          emulator -accel-check
+      - name: Offline Android instrumentation tests
+        run: bash scripts/run-android-quality.sh
+      - name: Collect test reports only (no APK or AAB)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: quality-reports-${{ inputs.suite }}-${{ github.run_id }}
+          retention-days: 3
+          if-no-files-found: warn
+          path: |
+            app/build/test-results/
+            app/build/reports/
+            app/build/outputs/androidTest-results/
+            quality-reports/
+      - name: Record scope of result
+        if: always()
+        run: |
+          echo "### Quality gate scope" >> "$GITHUB_STEP_SUMMARY"
+          echo "Suite: $QUALITY_SUITE; commit: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          echo "Core tests are not Urdu/Hindi acoustic accuracy tests. Full tests require actual licensed audio and a compatible runtime; translated ARM is not physical-device acceptance." >> "$GITHUB_STEP_SUMMARY"
+          echo "No release package, release signing or publishing. A green result is not a percentage of all possible bugs." >> "$GITHUB_STEP_SUMMARY"

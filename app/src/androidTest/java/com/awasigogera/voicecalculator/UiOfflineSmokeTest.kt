@@ -7,10 +7,17 @@ import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.os.SystemClock
 import android.provider.Settings
-import android.view.accessibility.AccessibilityNodeInfo
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.*
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -21,21 +28,31 @@ class UiOfflineSmokeTest {
     private val context = instrumentation.targetContext
     private val automation = instrumentation.uiAutomation
 
-    @Test fun firstLaunchLanguageAndAudioRecord() {
+    @get:Rule val compose = createEmptyComposeRule()
+
+    private fun assertAirplaneMode() {
         if (InstrumentationRegistry.getArguments().getString("ciOffline") == "true") {
             assertEquals(1, Settings.Global.getInt(context.contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0))
             assertEquals(0, Settings.Global.getInt(context.contentResolver, "wifi_on", -1))
         }
-        context.getSharedPreferences("voice-guide", 0).edit().clear().commit()
-        automation.grantRuntimePermission(context.packageName, Manifest.permission.RECORD_AUDIO)
-        val activity = instrumentation.startActivitySync(Intent(context, MainActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        try {
+    }
+
+    @Test fun firstLaunchSwitchesGuideLanguage() {
+        assertAirplaneMode()
+        assertTrue(context.getSharedPreferences("voice-guide", 0).edit().clear().commit())
+        ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java)).use {
             waitFor("آواز سے درست بل کیسے بنائیں؟")
-            click("हिन्दी")
+            compose.onNode(hasText("हिन्दी") and hasClickAction()).performClick()
             waitFor("आवाज़ से सही बिल कैसे बनाएँ?")
-            click("समझ गया")
+            compose.onNode(hasText("समझ गया") and hasClickAction()).performClick()
             waitFor("Voice Calculator")
+        }
+    }
+
+    @Test fun captureOfflinePcm() {
+        assertAirplaneMode()
+        automation.grantRuntimePermission(context.packageName, Manifest.permission.RECORD_AUDIO)
+        ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java)).use {
             // Test the OS recording path while the real activity is foregrounded.
             // Silence is valid here. This is not an ASR or microphone fidelity measurement.
             val channel = AudioFormat.CHANNEL_IN_MONO
@@ -62,32 +79,14 @@ class UiOfflineSmokeTest {
                 buffer.fill(0)
                 record.release()
             }
-        } finally {
-            instrumentation.runOnMainSync { activity.finish() }
         }
     }
 
-    private fun find(node: AccessibilityNodeInfo?, label: String): AccessibilityNodeInfo? {
-        if (node == null) return null
-        if (node.text?.toString()?.contains(label) == true ||
-            node.contentDescription?.toString()?.contains(label) == true) return node
-        for (i in 0 until node.childCount) find(node.getChild(i), label)?.let { return it }
-        return null
-    }
-    private fun waitFor(label: String): AccessibilityNodeInfo {
-        val deadline = SystemClock.elapsedRealtime() + 15000
-        while (SystemClock.elapsedRealtime() < deadline) {
-            find(automation.rootInActiveWindow, label)?.let { return it }
-            SystemClock.sleep(150)
+    private fun waitFor(label: String) {
+        val matcher = hasText(label)
+        compose.waitUntil(timeoutMillis = 20000) {
+            compose.onAllNodes(matcher).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
         }
-        throw AssertionError("Missing visible UI text: " + label)
-    }
-    private fun click(label: String) {
-        var node: AccessibilityNodeInfo? = waitFor(label)
-        while (node != null) {
-            if (node.isClickable && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return
-            node = node.parent
-        }
-        throw AssertionError("Could not click: " + label)
+        compose.onNodeWithText(label).assertIsDisplayed()
     }
 }

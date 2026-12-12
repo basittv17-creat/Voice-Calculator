@@ -1,1 +1,1 @@
-Section 27 seventh attempt: verify the installed APK SHA-256 on the guest after an ADB pull failure.
+Section 27 eighth attempt: use Compose window-aware UI checks and test AudioRecord independently.

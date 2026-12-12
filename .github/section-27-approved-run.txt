@@ -1,1 +1,1 @@
-Section 27 sixth attempt: fix the migration test resource cleanup and retest the exact delivered APK.
+Section 27 seventh attempt: verify the installed APK SHA-256 on the guest after an ADB pull failure.

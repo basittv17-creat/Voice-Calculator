@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Run only after owner authorizes the temporary debug build in the workflow.
-set -euo pipefail
+set -Eeuo pipefail
+trap 'echo "::error::Device verification stopped at script line $LINENO."' ERR
 mkdir -p quality-reports
 export ANDROID_SERIAL=emulator-5554
 avd=voice-calculator-ci
@@ -53,9 +54,17 @@ timeout 90 adb install "$apk"
 timeout 45 adb install -t "$test_apk"
 adb shell dumpsys package "$app" | grep -E '(primaryCpuAbi|secondaryCpuAbi)' > quality-reports/installed-abi.txt
 installed="$(adb shell pm path "$app" | tr -d '\r' | sed -n 's/^package://p')"
-timeout 90 adb pull "$installed" "$RUNNER_TEMP/installed.apk"
-cmp "$apk" "$RUNNER_TEMP/installed.apk"
-sha256sum "$apk" >quality-reports/installed-apk-sha256.txt
+# Hash Android's installed base APK in the guest instead of pulling a 245 MB copy over ADB.
+[[ -n "$installed" && "$installed" != *$'\n'* ]]
+read -r expected_hash _ <apk-delivery/SHA256SUMS.txt
+installed_hash="$(timeout 60 adb shell sha256sum "$installed" | tr -d '\r')"
+read -r actual_hash _ <<<"$installed_hash"
+printf '%s  %s\n' "$actual_hash" "$installed" | tee quality-reports/installed-apk-sha256.txt
+if [[ "$actual_hash" != "$expected_hash" ]]; then
+  echo "::error::Installed APK SHA-256 differs from the delivered APK."
+  exit 1
+fi
+echo "Installed APK SHA-256 matches delivered artifact"
 adb shell df -k /data >quality-reports/device-storage.txt
 
 run_tests() {

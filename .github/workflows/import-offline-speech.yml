@@ -1,0 +1,40 @@
+name: Import verified offline speech inputs
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/import-offline-speech.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: offline-speech-inputs-main
+
+jobs:
+  import:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out main
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: main
+      - name: Import and verify immutable inputs
+        run: python3 -B scripts/import-offline-speech.py
+      - name: Commit the verified files to main
+        run: |
+          git add -- app/offline-speech
+          if git diff --cached --quiet; then
+            exit 0
+          fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            -c commit.gpgsign=false commit -m 'Add verified Shruti offline speech packs and official runtime'
+          git push origin HEAD:refs/heads/main
+          git fetch origin main
+          git diff --exit-code HEAD origin/main -- app/offline-speech
+          git restore --source=origin/main --worktree -- app/offline-speech
+          python3 -B scripts/import-offline-speech.py --verify-only

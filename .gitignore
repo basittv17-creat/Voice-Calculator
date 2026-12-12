@@ -47,3 +47,15 @@ service-account*.json
 *.bin
 *.so
 /app/local-speech/
+
+# Exact publisher input paths used by the bundled offline engine.
+/app/.speech-import-*/
+!/app/offline-speech/sherpa-onnx-2.0.1.aar
+!/app/offline-speech/assets/models/hi/preprocess.onnx
+!/app/offline-speech/assets/models/hi/encode.onnx
+!/app/offline-speech/assets/models/hi/uncached_decode.onnx
+!/app/offline-speech/assets/models/hi/cached_decode.onnx
+!/app/offline-speech/assets/models/ur/preprocess.onnx
+!/app/offline-speech/assets/models/ur/encode.onnx
+!/app/offline-speech/assets/models/ur/uncached_decode.onnx
+!/app/offline-speech/assets/models/ur/cached_decode.onnx

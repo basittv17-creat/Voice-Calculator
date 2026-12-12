@@ -1018,3 +1018,59 @@ Evidence includes the Batch parser, stable-ID review workflow, repeat-apply guar
 The Section 20.7 estimates above supersede 22.5 (80% overall, 88% B–H, device evidence 0%). The guide supports language selection, local replay, stop, and private reuse of successfully synthesized fixed lessons. Practice has its own transcript. Confirmation checks both item names, units, quantities, price types and amounts, even when a wrong answer totals PKR 600. Repeated dictation offers append or explicit replacement of input. Pending real rows and draft recovery are separate from practice. Section 21 evaluation results can be reviewed with parsed lines and totals before choosing a transcript.
 
 Source fixtures cover both lesson languages, incorrect same-total answers and workspace reopening. No tests or builds ran. Approved recordings, production model assets, streaming recognition, acoustic quality and device acceptance remain outstanding. See docs/tutorial-audio.md and docs/device-checklist.md.
+
+---
+
+## 23. OWNER-APPROVED OFFLINE URDU/HINDI MODEL DOWNLOAD AND MAIN-BRANCH DELIVERY
+
+This section is an owner-approved addition. Preserve every instruction and requirement in Sections 1–22 above; do not delete, rewrite, shorten, or replace the earlier master command. This section adds a concrete task for the remaining offline speech-model assets.
+
+### 23.1 Required outcome — obtain and add both language models
+
+- Continue the Voice Calculator project on the existing `main` branch only. Do not create another branch, pull request, or force-push.
+- The owner explicitly authorizes the coding agent to research, select, download, validate, and add the required offline speech-model assets for **Pakistani Urdu and Hindi** to this repository's `main` branch, subject to the licensing, security, compatibility, and integrity checks below.
+- Do not stop at documenting model URLs, adding dependencies, creating empty folders, or adding model-name placeholders. The task is to obtain the actual required model files and make them available to the app from local device storage/assets, with source code and setup documentation committed to `main`.
+- Urdu and Hindi must both be supported. Prefer separate optional language packs so users can install/use either or both without being forced to download both when they do not need them.
+- First audit the existing speech-model research, pinned candidate versions, expected filenames, checksums, native runtime, ABI requirements, and current evaluation implementation. Do not blindly reuse an outdated, incomplete, or incompatible candidate.
+
+### 23.2 Model selection and verification — mandatory before committing
+
+For each Urdu and Hindi model, verify and record:
+1. Exact model/publisher name, version or immutable revision, original official download/source URL, and download date.
+2. Supported language(s), script/accent evidence, model architecture, required runtime and Android ABI compatibility.
+3. License and redistribution terms. Confirm that the model weights and all accompanying files may legally be redistributed in this public repository and used in a commercial Android application. If redistribution permission is unclear or prohibited, do not commit those weights; report the exact restriction and choose a legally redistributable alternative.
+4. Exact required filenames and directory layout, total unpacked size, archive size, and storage requirements.
+5. SHA-256 for every downloaded archive and every installed model file. Verify hashes after download and again after extraction/copy. Reject corrupt, truncated, substituted, or untrusted files.
+6. Model/runtime notices and required attribution. Preserve license files and notices alongside the model documentation and repository assets.
+
+Use official publisher/release sources only. Do not use random mirrors, scraped files, unknown cloud drives, or modified repackages. Do not invent a checksum, license, model version, or accuracy claim.
+
+### 23.3 Put the actual model assets on main
+
+- Add the real, verified Urdu and Hindi model assets to the repository on `main`, in a clearly documented app asset location that matches the Android source configuration. Keep language packs separated and make filenames match the engine's actual expectations.
+- Prefer Git LFS for large model files when the repository and account have sufficient LFS quota and the LFS objects can be verified as uploaded and retrievable. The LFS pointer alone is not proof that the model binary is available; verify the actual LFS object and document its retrieval.
+- If a model exceeds GitHub's ordinary file-size limits, do not try to force it into a normal Git blob. Use Git LFS or another repository-supported GitHub delivery mechanism that keeps the model asset explicitly associated with this project's `main` branch. If quota, permissions, or platform limits prevent the actual asset from being stored and retrieved, stop and report the precise blocker; do not claim the model was pushed.
+- Never commit temporary archives, duplicate model copies, build outputs, APK/AAB files, secrets, credentials, or unrelated datasets. Keep only required runtime assets, model files, license/attribution notices, checksums, and concise setup documentation.
+- Update the relevant model documentation, asset manifest, README, and progress tracker with the actual selected model names, versions, languages, licenses, file sizes, checksums, storage method, and exact repository paths.
+- Commit source, documentation, and model-asset milestones directly to `main`. Verify the final `main` tree and confirm that each actual model file/LFS object can be retrieved. Do not report success based only on a commit containing pointers or URLs.
+
+### 23.4 Connect the validated packs to the production Android speech engine
+
+- After both language packs have been obtained and verified, complete the production on-device engine integration behind the existing speech abstraction. Do not leave the release app permanently wired to `UnavailableSpeechEngine` if a compatible, validated local engine can be integrated.
+- Implement language-specific model discovery/loading, explicit model-ready/unavailable states, safe initialization and release, microphone permission/lifecycle handling, cancellation, error recovery, and memory/storage checks.
+- If packs are downloaded after installation rather than bundled, show the user the selected language, model/version, download size, progress, pause/cancel/retry, checksum verification, sufficient-storage check, and clear offline-ready status. Never silently download large model files.
+- If verified assets are bundled or loaded from app assets, ensure the runtime uses the exact committed directory/file layout. Explain app-size impact honestly.
+- Keep manual billing, editing, history, and exports fully usable without either speech pack and without internet. Never send microphone audio, transcripts, or bills to a cloud speech service.
+- Retain the explicit review/correction flow. Low-confidence, incomplete, or ambiguous recognition must never silently create invented item values.
+
+### 23.5 Verification and honest completion reporting
+
+- Static source inspection is not proof that a model loads or recognizes speech. Do not claim model integration, Urdu/Hindi recognition quality, or offline readiness solely because files exist in GitHub.
+- After model assets and engine code are committed, request the separate authorization required for any build/compilation, model inference test, APK/AAB generation, signing, installation, or release. Existing restrictions on builds, generated packages, signing, installation, upload, and release remain in force unless the owner separately authorizes them.
+- Once authorized, test both languages on a real supported Android device, including model loading, microphone permission, cancellation, background/rotation lifecycle, low-storage and corrupt-file failures, repeated dictation, Pakistani Urdu shop phrases, Hindi phrases, and airplane-mode recognition. Record the exact device, Android version, model revision, results, and limitations.
+- Maintain separate statuses for: model researched; license cleared; model downloaded; checksum verified; model committed/retrievable on main; engine integrated in source; model loaded at runtime; Urdu device-tested; Hindi device-tested; and airplane-mode verified.
+- Continue the remaining authorized source work after each milestone. Do not mark the app 100% complete until all required source implementation and the separately gated build/device acceptance evidence are complete.
+
+### 23.6 Execution instruction
+
+Read the entire master command from Section 1 through Section 23, inspect the latest repository state, then execute this model task in dependency order: audit candidates and licenses; select redistributable Urdu and Hindi packs; download and verify the actual files; add the actual assets to `main` using an appropriate supported large-file method; connect the packs to the production local speech engine; update documentation and evidence tracker; commit and verify every milestone on `main`. Preserve all prior owner restrictions. If any step cannot be completed with the available tools, state exactly what is blocked and what concrete access or authorization is required. Never substitute a plan or placeholder for the requested actual model files.

@@ -25,8 +25,9 @@ internal fun VoiceGuide(language: Language, select: (Language) -> Unit, requeste
     var audioState by remember(language) { mutableStateOf(GuideAudioState.LOADING) }
     var narrator by remember(language) { mutableStateOf<VoiceGuideNarration?>(null) }
     DisposableEffect(context, language, lifecycle) {
-        val auto = firstUse && !prefs.getBoolean("guide-audio-v1-attempted", false)
-        if (auto) prefs.edit().putBoolean("guide-audio-v1-attempted", true).apply()
+        val attemptKey = "guide-audio-v1-attempted-" + language.tag
+        val auto = firstUse && !prefs.getBoolean(attemptKey, false)
+        if (auto) prefs.edit().putBoolean(attemptKey, true).apply()
         val player = lifecycle?.let { VoiceGuideNarration(context, it, language, auto) { state -> audioState = state } }
         narrator = player
         if (player == null) audioState = GuideAudioState.UNAVAILABLE

@@ -164,7 +164,7 @@ internal fun VoiceScreen(model: BillViewModel, onMicrophone: () -> Unit, onGuide
                 modifier = Modifier.fillMaxWidth().heightIn(min = 62.dp)) {
                 MicrophoneIcon()
                 Spacer(Modifier.width(8.dp))
-                Text(if (transcript.isNotBlank()) language.pick("مزید بولیں", "और बोलें") else language.text(Label.SPEAK))
+                Text(if (transcript.isNotBlank()) language.pick("مزید یا دوبارہ بولیں", "और बोलें या फिर से बोलें") else language.text(Label.SPEAK))
             }
             if (state == VoiceInputState.Listening) Button(onClick = model::finishVoice) {
                 Text(language.pick("مکمل کریں اور جائزہ لیں", "समाप्त करें और देखें"))
@@ -178,6 +178,9 @@ internal fun VoiceScreen(model: BillViewModel, onMicrophone: () -> Unit, onGuide
         }
         if (result != null) {
             SpeechChoices(model, result)
+            OutlinedButton(onClick = { model.cancelVoice(); onMicrophone() }, enabled = ready) {
+                Text(language.pick("یہ نتیجہ چھوڑ کر دوبارہ بولیں", "यह परिणाम छोड़कर फिर बोलें"))
+            }
             TextButton(onClick = model::cancelVoice) { Text(language.text(Label.CANCEL)) }
         }
         if (!active && result == null) {

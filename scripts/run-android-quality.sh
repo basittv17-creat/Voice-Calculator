@@ -41,11 +41,26 @@ done
 # An x86_64 Google APIs image may translate ARM64. Never pass native tests on an unsupported ABI.
 abis="$(adb shell getprop ro.product.cpu.abilist | tr -d '\r')"
 echo "Guest ABIs: $abis" | tee quality-reports/abi.txt
-adb shell cmd connectivity airplane-mode enable
-adb shell svc wifi disable
-adb shell svc data disable
-test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
-test "$(adb shell settings get global wifi_on | tr -d '\r')" = 0
+verify_emulator_offline() {
+  adb shell cmd connectivity airplane-mode enable
+  adb shell svc wifi disable
+  adb shell svc data disable
+  for attempt in $(seq 1 20); do
+    local state
+    state="$(adb shell cmd wifi status | tr -d '\r')"
+    if grep -Fxq 'Wifi is disabled' <<<"$state" &&
+       [[ "$(adb shell settings get global airplane_mode_on | tr -d '\r')" == 1 ]] &&
+       [[ "$(adb shell settings get global mobile_data | tr -d '\r')" == 0 ]]; then
+      printf 'Airplane mode enabled, mobile data disabled, %s\n' "$state" |
+        tee -a quality-reports/offline-state.txt
+      return 0
+    fi
+    sleep 1
+  done
+  echo "::error::Emulator did not settle into the required offline state"
+  return 1
+}
+verify_emulator_offline
 
 app=com.awasigogera.voicecalculator
 apk=apk-delivery/Voice-Calculator-debug.apk
@@ -70,6 +85,7 @@ adb shell df -k /data >quality-reports/device-storage.txt
 run_tests() {
   local stage=$1 cases=$2 expected=$3
   local report="quality-reports/$stage-instrumentation.txt"
+  verify_emulator_offline || return 1
   echo "Running $stage instrumentation ($expected tests)"
   if timeout 240 adb shell am instrument -w -r -e ciOffline true -e class "$cases" \
        "$app.test/androidx.test.runner.AndroidJUnitRunner" >"$report" 2>&1 &&

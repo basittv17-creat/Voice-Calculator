@@ -2,6 +2,7 @@ package com.awasigogera.voicecalculator
 
 import android.Manifest
 import android.content.Intent
+import android.net.wifi.WifiManager
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
@@ -33,7 +34,13 @@ class UiOfflineSmokeTest {
     private fun assertAirplaneMode() {
         if (InstrumentationRegistry.getArguments().getString("ciOffline") == "true") {
             assertEquals(1, Settings.Global.getInt(context.contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0))
-            assertEquals(0, Settings.Global.getInt(context.contentResolver, "wifi_on", -1))
+            automation.adoptShellPermissionIdentity(Manifest.permission.ACCESS_WIFI_STATE)
+            try {
+                val wifi = requireNotNull(context.getSystemService(WifiManager::class.java))
+                assertEquals("Wi-Fi radio must be disabled", WifiManager.WIFI_STATE_DISABLED, wifi.wifiState)
+            } finally {
+                automation.dropShellPermissionIdentity()
+            }
         }
     }
 

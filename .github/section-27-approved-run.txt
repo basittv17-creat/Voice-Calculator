@@ -1,1 +1,1 @@
-Section 27 eighth attempt: use Compose window-aware UI checks and test AudioRecord independently.
+Authorized Section 27 retest: verify actual Android Wi-Fi radio state.

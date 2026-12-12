@@ -94,8 +94,8 @@ jobs:
           name: Voice-Calculator-APK-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
           retention-days: 7
           if-no-files-found: error
-          compression-level: 0
-          path: apk-delivery/
+          compression-level: 9
+          path: apk-delivery/Voice-Calculator-debug.apk
       - name: Prepare instrumentation APK and accelerated emulator
         id: emulator
         if: ${{ !cancelled() && steps.apk.outcome == 'success' }}
@@ -137,3 +137,5 @@ jobs:
             app/build/test-results/
             app/build/reports/
             quality-reports/
+            apk-delivery/SHA256SUMS.txt
+            apk-delivery/BUILD-INFO.txt

@@ -1,0 +1,90 @@
+name: Compress verified APK only (no build)
+
+# One-time packaging of the already tested APK, with a manual retry if needed.
+# Changes to app source, models or the normal build workflow do not trigger this.
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/repack-tested-apk.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: repack-tested-apk-main
+
+jobs:
+  repack:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    env:
+      SOURCE_RUN: "49004697311"
+      SOURCE_SHA: "420b844e29d5ffc212686f80e7997e9d54826f93"
+      SOURCE_ARTIFACT: "Voice-Calculator-APK-420b844e29d5ffc212686f80e7997e9d54826f93-49004697311-1"
+      EXPECTED_SHA256: "51de216334106f0788ba52331fd6ab8c527e6d8447385e68240d4c0e35baeeb8"
+      EXPECTED_BYTES: "244705095"
+    steps:
+      - name: Retrieve the successful tested APK without rebuilding
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run view "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" --json conclusion,headSha --jq '.conclusion + " " + .headSha' |
+            grep -Fx "success $SOURCE_SHA"
+          mkdir -p "$RUNNER_TEMP/original" "$RUNNER_TEMP/delivery"
+          gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" --name "$SOURCE_ARTIFACT" --dir "$RUNNER_TEMP/original"
+          apk="$RUNNER_TEMP/original/Voice-Calculator-debug.apk"
+          test "$(stat -c '%s' "$apk")" = "$EXPECTED_BYTES"
+          printf '%s  %s\n' "$EXPECTED_SHA256" "$apk" | sha256sum --check
+          cp "$apk" "$RUNNER_TEMP/delivery/Voice-Calculator-debug.apk"
+          cmp "$apk" "$RUNNER_TEMP/delivery/Voice-Calculator-debug.apk"
+      - name: Verify lossless ZIP round trip before publishing
+        run: |
+          python3 -B - <<'PY'
+          import hashlib, os, pathlib, zipfile
+          root = pathlib.Path(os.environ["RUNNER_TEMP"])
+          apk = root / "delivery/Voice-Calculator-debug.apk"
+          trial = root / "trial.zip"
+          with zipfile.ZipFile(trial, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+              z.write(apk, apk.name)
+          digest = hashlib.sha256()
+          with zipfile.ZipFile(trial) as z:
+              assert z.namelist() == [apk.name]
+              assert z.testzip() is None
+              assert z.getinfo(apk.name).file_size == int(os.environ["EXPECTED_BYTES"])
+              with z.open(apk.name) as extracted:
+                  for chunk in iter(lambda: extracted.read(1024 * 1024), b""):
+                      digest.update(chunk)
+          assert digest.hexdigest() == os.environ["EXPECTED_SHA256"]
+          size = trial.stat().st_size
+          original = apk.stat().st_size
+          note = (f"Original APK: {original:,} bytes\n"
+                  f"Trial level-9 ZIP: {size:,} bytes\n"
+                  f"Trial savings: {(1-size/original)*100:.2f}%\n"
+                  f"SHA-256 after extraction: {digest.hexdigest()}\n"
+                  f"Original tested run: {os.environ['SOURCE_RUN']}\n"
+                  "No build, no signing, no app/source/model changes. "
+                  "Original test limitations still apply.\n")
+          print(note)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
+              out.write("## Lossless APK packaging\n\n" + note.replace("\n", "  \n"))
+          trial.unlink()
+          PY
+      - name: Upload only the original APK with maximum ZIP compression
+        id: upload
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: Voice-Calculator-APK-Compressed-420b844-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/delivery/Voice-Calculator-debug.apk
+          compression-level: 9
+          if-no-files-found: error
+          retention-days: 7
+      - name: Verify staged APK remains byte identical
+        run: |
+          printf '%s  %s\n' "$EXPECTED_SHA256" "$RUNNER_TEMP/delivery/Voice-Calculator-debug.apk" | sha256sum --check
+          echo "Compressed artifact: ${{ steps.upload.outputs.artifact-url }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "Original test evidence: https://github.com/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN" >> "$GITHUB_STEP_SUMMARY"

@@ -27,7 +27,10 @@ with ZipFile(sys.argv[1]) as apk:
         expected.add(entry)
         with apk.open(entry) as model:
             assert apk.getinfo(entry).file_size == int(size), entry
-            assert hashlib.file_digest(model, "sha256").hexdigest() == digest, entry
+            actual = hashlib.sha256()
+            for block in iter(lambda: model.read(1024 * 1024), b""):
+                actual.update(block)
+            assert actual.hexdigest() == digest, entry
     assert expected == {n for n in apk.namelist() if n.startswith("assets/models/")}
     for abi in ("arm64-v8a", "x86_64"):
         for lib in ("libsherpa-onnx-jni.so", "libonnxruntime.so"):

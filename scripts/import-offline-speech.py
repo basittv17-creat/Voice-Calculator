@@ -54,9 +54,12 @@ def entries():
 def verify(path, size, digest):
     if not path.is_file() or path.stat().st_size != size:
         raise ValueError(f"Incorrect file size: {path}")
+    actual = hashlib.sha256()
     with path.open("rb") as source:
-        if hashlib.file_digest(source, "sha256").hexdigest() != digest:
-            raise ValueError(f"Incorrect SHA-256: {path}")
+        for block in iter(lambda: source.read(1024 * 1024), b""):
+            actual.update(block)
+    if actual.hexdigest() != digest:
+        raise ValueError(f"Incorrect SHA-256: {path}")
 
 
 def main():

@@ -1,1 +1,1 @@
-Section 27 fourth attempt: retain the verified APK before the Ubuntu 22.04 offline emulator run.
+Section 27 fifth attempt: keep exact hashes on the Python 3.10 Ubuntu 22.04 runner.

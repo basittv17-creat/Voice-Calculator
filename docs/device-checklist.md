@@ -66,3 +66,10 @@
 - Once both approved narration assets exist, verify packaged playback takes precedence over TTS, works without internet and without a system voice, stops on background/dismissal, and retries/falls back honestly if playback fails. Verify both language scripts and native pronunciation.
 
 - In airplane mode check both first-use languages, replay after process restart, corrupt or missing saved lesson, interrupted synthesis, background stop, and text fallback. Try incorrect quantities totaling PKR 600, then correct them. Check append, replace, cancel and return to the untouched original bill.
+
+## Section 24 bundled speech acceptance
+
+- After separate build authorization, check the normal variant on a 64-bit ARM phone with airplane mode enabled before first launch. Record model revision, Android version, RAM, startup time, APK/installed size and actual model initialization.
+- In Urdu and Hindi, tap the Home microphone. Check permission denial/revocation, model preparation, capture, Stop, cancel, background/rotation and another utterance. Validate unsupported-device and low-memory fallback, and verify that leaving the foreground closes the microphone.
+- Speak the rice/flour examples in Section 24.3. Confirm ordered names, 1 kg and 2 kg, and PKR 600 for explicit line totals. Repeat with bare price markers, choose line totals for PKR 600 and per-kg rates for PKR 1,000. Compare current bill, PDF, CSV and XLSX, and try confirming the same rows again.
+- Check the guide with and without a compatible local TTS voice. Record native pronunciation and first-use airplane-mode playback separately when bundled narration becomes available.

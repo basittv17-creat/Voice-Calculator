@@ -8,11 +8,14 @@ plugins {
     id("androidx.room")
 }
 
-// Opt-in, offline evaluation only. Local assets never enter the normal app.
-val evaluateSpeech = providers.gradleProperty("evaluateSpeech").orNull == "true"
-val speechRoot = file("local-speech")
-val speechLanguages = providers.gradleProperty("speechLanguages").orElse("ur,hi").get()
-    .split(",").map { it.trim() }.toSet()
+// Section 24 bundles both immutable packs in the normal app when delivered.
+val bundledRoot = file("offline-speech")
+val bundledSpeech = bundledRoot.exists()
+val evaluateSpeech = !bundledSpeech && providers.gradleProperty("evaluateSpeech").orNull == "true"
+val includeSpeech = bundledSpeech || evaluateSpeech
+val speechRoot = if (bundledSpeech) bundledRoot else file("local-speech")
+val speechLanguages = if (bundledSpeech) setOf("ur", "hi")
+    else providers.gradleProperty("speechLanguages").orElse("ur,hi").get().split(",").map { it.trim() }.toSet()
 require(speechLanguages.isNotEmpty() && speechLanguages.all { it in setOf("ur", "hi") })
 val runtime = speechRoot.resolve("sherpa-onnx-2.0.1.aar")
 
@@ -31,7 +34,7 @@ fun verifySpeechFile(input: File, expected: String) {
     }
 }
 
-if (evaluateSpeech) {
+if (includeSpeech) {
     verifySpeechFile(runtime, "a8d09d1d32f3eb8520482c6d3d43fae674681c5b050385967c70a3c2c9bf0ee7")
     val assets = speechRoot.resolve("assets")
     val listed = file("speech-files.sha256").readLines().filter { it.substringAfter("models/").substringBefore("/") in speechLanguages }.map { line ->
@@ -41,7 +44,14 @@ if (evaluateSpeech) {
         verifySpeechFile(input, hash)
         input
     }
-    check(listed.size == speechLanguages.size * 5 && assets.walkTopDown().filter { it.isFile }.toSet() == listed.toSet())
+    val weightFiles = assets.resolve("models").walkTopDown().filter { it.isFile }.toSet()
+    check(listed.size == speechLanguages.size * 5 && weightFiles == listed.toSet())
+    if (bundledSpeech) {
+        for (notice in listOf("Shruti-LICENSE", "Shruti-NOTICE", "sherpa-onnx-LICENSE",
+            "onnxruntime-LICENSE", "onnxruntime-ThirdPartyNotices.txt")) {
+            check(assets.resolve("speech-notices/$notice").isFile) { "Missing upstream notice: $notice" }
+        }
+    }
 }
 
 android {
@@ -55,13 +65,14 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionCode = 1
         versionName = "1.0"
+        buildConfigField("boolean", "BUNDLED_SPEECH", bundledSpeech.toString())
     }
 
     sourceSets.named("main") {
-        kotlin.directories += if (evaluateSpeech) "src/evaluation/kotlin" else "src/standard/kotlin"
-        if (evaluateSpeech) assets.directories += "local-speech/assets"
+        kotlin.directories += if (includeSpeech) "src/evaluation/kotlin" else "src/standard/kotlin"
+        if (includeSpeech) assets.directories += speechRoot.resolve("assets").absolutePath
     }
-    if (evaluateSpeech) {
+    if (includeSpeech) {
         androidResources { noCompress += "onnx" }
     }
 
@@ -82,7 +93,7 @@ room {
 
 dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1")
-    if (evaluateSpeech) implementation(files(runtime))
+    if (includeSpeech) implementation(files(runtime))
     implementation(platform("androidx.compose:compose-bom:2025.10.01"))
     implementation("androidx.compose.material3:material3")
     implementation("androidx.activity:activity-compose:1.11.0")

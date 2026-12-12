@@ -144,9 +144,12 @@ internal fun VoiceScreen(model: BillViewModel, onMicrophone: () -> Unit, onGuide
         is VoiceInputState.NeedsCorrection -> state.result
         else -> null
     }
-    val ready = model.speech.isReady(language)
+    val ready = model.speech.canRecord(language)
     val visibleState = if (!ready && state == VoiceInputState.Idle) VoiceInputState.ModelUnavailable else state
-    val active = state == VoiceInputState.Listening || state == VoiceInputState.Processing
+    val active = state == VoiceInputState.Preparing ||
+        state == VoiceInputState.Listening || state == VoiceInputState.Processing
+    val modelStates by model.speech.modelStates.collectAsState()
+    val modelStatus = modelStates[language] ?: SpeechModelStatus.UNAVAILABLE
     Form {
         if (model.practicing) Panel(mint) {
             Text(language.pick("پریکٹس — اصل بل محفوظ ہے", "अभ्यास — वास्तविक बिल सुरक्षित है"), style = MaterialTheme.typography.titleMedium)
@@ -159,7 +162,7 @@ internal fun VoiceScreen(model: BillViewModel, onMicrophone: () -> Unit, onGuide
         Field(transcript, model::updateActiveTranscript, language.pick("متن دیکھیں یا درست کریں", "पाठ देखें या सुधारें"),
             limit = 1500, lines = 5, enabled = !active)
         Panel(mint) {
-            if (ready) Text(language.text(Label.EVALUATION))
+            if (ready) Text(language.modelStatus(modelStatus))
             Button(onClick = onMicrophone, enabled = ready && result == null && !active && state != VoiceInputState.RequestingPermission,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 62.dp)) {
                 MicrophoneIcon()
@@ -205,11 +208,27 @@ internal fun VoiceScreen(model: BillViewModel, onMicrophone: () -> Unit, onGuide
 private fun SpeechChoices(model: BillViewModel, result: com.awasigogera.voicecalculator.voice.TranscriptionResult) {
     val lang = model.settings.language
     val currency = if (model.practicing) Currency.PKR else model.draft.currency
-    val options = listOfNotNull(result.text, result.alternativeText).distinct()
+    val options = remember(result) {
+        listOfNotNull(result.text, result.alternativeText).distinct()
+            .filter { it.length <= 1500 }.map { it to Batch.parse(it) }
+    }
     if (options.size == 1) Text(lang.pick("ایک ہی نتیجہ دستیاب ہے۔", "एक ही परिणाम उपलब्ध है।"))
-    for (text in options) {
-        if (text.length > 1500) continue
-        val rows = remember(text) { Batch.parse(text) }
+    if (options.size == 2) {
+        val primary = options[0].second.map { it.candidate }
+        val alternative = options[1].second.map { it.candidate }
+        val fieldsDiffer = primary.size != alternative.size || primary.zip(alternative).any { (a, b) ->
+            a.unit != b.unit || a.rateUnit != b.rateUnit || a.mode != b.mode ||
+                a.mentionedCurrency != b.mentionedCurrency ||
+                a.conflictingMarkers != b.conflictingMarkers ||
+                a.quantity?.stripTrailingZeros() != b.quantity?.stripTrailingZeros() ||
+                a.price?.stripTrailingZeros() != b.price?.stripTrailingZeros()
+        }
+        if (fieldsDiffer) ErrorText(lang.pick(
+            "دونوں نتائج میں آئٹمز کی تعداد، مقدار، اکائی یا قیمت کی تشریح مختلف ہے۔ اصل الفاظ سے ملا کر انتخاب کریں۔",
+            "दोनों परिणामों में वस्तुओं की संख्या, मात्रा, इकाई या कीमत की व्याख्या अलग है। मूल शब्दों से मिलाकर चुनें।"
+        ))
+    }
+    for ((text, rows) in options) {
         val items = rows.mapNotNull { it.item(currency) }
         Panel {
             Text(text)

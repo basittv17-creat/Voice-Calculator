@@ -31,7 +31,7 @@ data class Settings(
     val speechStatus: SpeechModelStatus = SpeechModelStatus.UNAVAILABLE
 )
 
-enum class SpeechModelStatus { UNAVAILABLE, EVALUATION }
+enum class SpeechModelStatus { UNAVAILABLE, EVALUATION, BUNDLED, INITIALIZED, ENGINE_ERROR }
 
 @kotlinx.serialization.Serializable
 data class Item(

@@ -1,6 +1,6 @@
 # On-device speech model evaluation
 
-Status on 11 December 2026: candidates researched, production model unselected. The standard source wires an unavailable engine through `SpeechRecognitionEngine` and `SpeechRecognitionRepository`. The microphone path checks model readiness before requesting permission. The text review path accepts manual transcript entry. Device runs, recognition measurements, and model downloads are still pending.
+Historical status on 11 December 2026 (see Section 24 below for current delivery): candidates researched, production model unselected. The standard source wires an unavailable engine through `SpeechRecognitionEngine` and `SpeechRecognitionRepository`. The microphone path checks model readiness before requesting permission. The text review path accepts manual transcript entry. Device runs, recognition measurements, and model downloads are still pending.
 
 ## Candidate comparison
 
@@ -45,3 +45,26 @@ The upstream [Shruti Android example revision](https://github.com/udgamlabs/shru
 ## Dual-language comparison source
 
 The optional evaluation engine now attempts the other installed language pack on the same PCM buffer after primary decoding, sequentially. The UI exposes the alternate text for explicit selection, not automatic merging or confidence ranking. The standard engine remains unavailable; streaming partials, semantic disagreement checks, model acquisition and device performance remain pending. The publisher describes one language plus English per model: https://udgamlabs.com/models/shruti/urdu and https://udgamlabs.com/models/shruti/hindi . Measure dual latency and RAM before production activation.
+
+## Section 24 bundled models
+
+The exact files in [asset commit 803cfc7](https://github.com/basittv17-creat/Voice-Calculator/commit/803cfc7d514b53f78890ea8bdacba25c73abd787) are unmodified publisher inputs. A Git fetch from GitHub retrieved the actual bytes. The import on 12 December 2026 and the fetched checkout both passed size and SHA-256 checks. Every binary fits in an ordinary Git blob. No Git LFS pointer or post-install download is required.
+
+| Input | Publisher revision and license | Bytes | Repository path |
+|---|---|---:|---|
+| Urdu Shruti ONNX | Udgam Labs revision [77a3b4cd](https://huggingface.co/udgamlabs/Shruti-ONX/tree/77a3b4cdb7e3c80e7ba4dc814853c8474788df97/ur/sherpa-onnx), Apache-2.0 | 53,891,294 | `app/offline-speech/assets/models/ur/` |
+| Hindi Shruti ONNX | Udgam Labs revision [77a3b4cd](https://huggingface.co/udgamlabs/Shruti-ONX/tree/77a3b4cdb7e3c80e7ba4dc814853c8474788df97/hi/sherpa-onnx), Apache-2.0 | 53,319,232 | `app/offline-speech/assets/models/hi/` |
+| Android sherpa-onnx runtime | k2-fsa [v2.0.1](https://github.com/k2-fsa/sherpa-onnx/releases/tag/v2.0.1), Apache-2.0 with ONNX Runtime 1.28.2 and its upstream third-party notices | 49,441,341 | `app/offline-speech/sherpa-onnx-2.0.1.aar` |
+
+Apache-2.0 permits redistribution and commercial use subject to its conditions. The upstream model NOTICE and licenses are retained in `app/offline-speech/assets/speech-notices/`. This folder also includes ONNX Runtime's MIT license and third-party notices. The supplied runtime has Android minSdk 21 and contains arm64-v8a, armeabi-v7a, x86 and x86_64 libraries. This app enables voice only in a 64-bit ARM process. Native runtime compatibility and memory use on supported phones still need direct testing.
+
+The [model file manifest](../app/speech-files.sha256) lists SHA-256 and byte counts for all ten files. It was compared against the [publisher manifest](https://huggingface.co/udgamlabs/Shruti-ONX/blob/77a3b4cdb7e3c80e7ba4dc814853c8474788df97/MANIFEST.json). The direct model downloads are individual files, so there is no separate model archive. The official AAR is a ZIP container, SHA-256 `a8d09d1d32f3eb8520482c6d3d43fae674681c5b050385967c70a3c2c9bf0ee7` per the release metadata. The [import script](../scripts/import-offline-speech.py) records URLs, byte counts and digests for the runtime and notices. To validate a fetched checkout without any build or inference, run `python3 -B scripts/import-offline-speech.py --verify-only` from the repository root.
+
+| Language | License reviewed | Downloaded and SHA-256 matched | Actual bytes retrieved from main | Normal engine wired | Initialization, accuracy and airplane mode |
+|---|---|---|---|---|---|
+| Urdu | Yes | Five files | Verified | Source | Pending authorized build and phone evidence |
+| Hindi | Yes | Five files | Verified | Source | Pending authorized build and phone evidence |
+
+Normal app configuration verifies both packs and includes ONNX files uncompressed as Android assets. The engine checks ABI and asset presence, opens the selected recognizer off the UI thread, starts bounded microphone capture after successful initialization, and releases it before processing the alternate language. Android's low-memory signal prevents new model initialization. Missing assets or unsupported devices leave manual billing and typed transcript review available. A loaded state is recorded only after successful creation of a recognizer on that device. There is no runtime network fetch, file eviction or staging in private storage for bundled inputs.
+
+The publisher documents utterance-end decoding for these ONNX graphs. The app shows the captured transcript after processing and supports successive utterances. Streaming partials and Pakistani Urdu/Hindi recognition quality remain unverified. The publisher's Hindi evaluation describes a native-script regression on one test set. Treat that as a comparison result on that corpus and measure grocery item fields on the target phone.

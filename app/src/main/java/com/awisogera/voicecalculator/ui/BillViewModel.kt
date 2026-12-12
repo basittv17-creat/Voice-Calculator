@@ -137,16 +137,19 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
                     favorites = it.favorites
                     shop = it.shop
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (_: Exception) {
                 notice = Notice.IO_ERROR
                 recoveryFailed = true
-                return@launch
             }
-            viewModelScope.launch {
-                snapshotFlow { workspace() }.collect {
-                    try { storage.withLock { repository.checkpoint(workspace()) } }
-                    catch (_: java.io.IOException) { notice = Notice.IO_ERROR }
-                    catch (_: android.database.SQLException) { notice = Notice.IO_ERROR }
+            if (!recoveryFailed) {
+                viewModelScope.launch {
+                    snapshotFlow { workspace() }.collect {
+                        try { storage.withLock { repository.checkpoint(workspace()) } }
+                        catch (_: java.io.IOException) { notice = Notice.IO_ERROR }
+                        catch (_: android.database.SQLException) { notice = Notice.IO_ERROR }
+                    }
                 }
             }
             repository.settings.catch {
@@ -222,10 +225,11 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
         open(Screen.BILL_EDIT)
     }
 
-    private fun resetDraft() {
+    private fun resetDraft(next: Draft = Draft(currency = settings.currency, shop = shop),
+                           started: Long = System.currentTimeMillis()) {
         lastSavedDraft = null
-        draft = Draft(currency = settings.currency, shop = shop)
-        draftStartedAt = System.currentTimeMillis()
+        draft = next
+        draftStartedAt = started
         undo = null
     }
 
@@ -310,10 +314,10 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
         storage.withLock {
             val after = workspace().copy(draft = Draft(currency = settings.currency, shop = shop),
                 started = System.currentTimeMillis())
-            val bill = repository.save(snapshot, after)
+            val bill = repository.save(snapshot, after.takeUnless { recoveryFailed })
             selected = bill
             savedParent = Screen.HISTORY
-            resetDraft()
+            resetDraft(after.draft, after.started)
             screen = Screen.SAVED
             notice = Notice.SAVED
         }
@@ -336,7 +340,7 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
     }
 
     private fun withModel(value: Settings) = value.copy(
-        speechModel = if (speech.isReady(value.language)) "Shruti · ${value.language.tag} · 77a3b4cd" else null,
+        speechModel = if (speech.canRecord(value.language)) "Shruti · ${value.language.tag} · 77a3b4cd" else null,
         speechStatus = speech.status(value.language)
     )
 
@@ -360,9 +364,9 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
     }
 
     fun voiceAction(permissionGranted: Boolean, requestPermission: () -> Unit) {
-        if (screen != Screen.VOICE || voiceJob?.isActive == true || voiceState == VoiceInputState.RequestingPermission) return
+        if (busy || screen != Screen.VOICE || voiceJob?.isActive == true || voiceState == VoiceInputState.RequestingPermission) return
         when {
-            !speech.isReady(settings.language) -> voiceState = VoiceInputState.ModelUnavailable
+            !speech.canRecord(settings.language) -> voiceState = VoiceInputState.ModelUnavailable
             permissionGranted -> startVoice()
             else -> {
                 voiceState = VoiceInputState.RequestingPermission
@@ -422,21 +426,26 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
     }
 
     fun stopMicrophone() {
-        if (voiceState == VoiceInputState.Listening || voiceState == VoiceInputState.Processing) cancelVoice()
+        if (voiceState == VoiceInputState.Preparing || voiceState == VoiceInputState.Listening ||
+            voiceState == VoiceInputState.Processing) cancelVoice()
     }
 
     private fun startVoice() {
         val language = settings.language
-        if (!speech.isReady(language)) {
+        if (!speech.canRecord(language)) {
             voiceState = VoiceInputState.ModelUnavailable
             return
         }
         val practice = practicing
-        voiceState = VoiceInputState.Listening
+        voiceState = VoiceInputState.Preparing
         val request = ++generation
         voiceJob = viewModelScope.launch {
             try {
-                val result = speech.transcribe(language) { if (request == generation) voiceState = VoiceInputState.Processing }
+                val result = speech.transcribe(language, onListening = {
+                    if (request == generation) voiceState = VoiceInputState.Listening
+                }, onProcessing = {
+                    if (request == generation) voiceState = VoiceInputState.Processing
+                })
                 if (result.language != language || result.text.length > 1500) error("Invalid transcript")
                 if (request != generation || screen != Screen.VOICE || practice != practicing) return@launch
                 val candidates = Batch.parse(result.text).map { it.candidate }

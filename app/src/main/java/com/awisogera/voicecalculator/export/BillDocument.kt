@@ -49,8 +49,12 @@ data class BillDocument(
     )
 
     internal val itemRows = draft.items.map { item ->
+        val unit = item.unitLabel(language)
+        val unitWithRate = if (item.mode == PriceMode.PER_UNIT && item.unit != item.rateUnit) {
+            "$unit (" + label("فی ", "प्रति ") + item.rateUnit.label(language) + ")"
+        } else unit
         listOf(
-            Cell.Text(item.name), Cell.Number(item.quantity), Cell.Text(item.unitLabel(language) + if (item.unit != item.rateUnit) " / " + item.rateUnit.label(language) else ""),
+            Cell.Text(item.name), Cell.Number(item.quantity), Cell.Text(unitWithRate),
             if (item.mode == PriceMode.PER_UNIT) Cell.Number(item.price) else Cell.Text(""),
             Cell.Number(item.lineTotal(draft.currency))
         )

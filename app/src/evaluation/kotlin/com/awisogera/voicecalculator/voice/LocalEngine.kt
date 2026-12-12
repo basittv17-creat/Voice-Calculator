@@ -1,13 +1,17 @@
 package com.awasigogera.voicecalculator.voice
 
 import android.annotation.SuppressLint
-import android.content.res.AssetManager
+import android.app.ActivityManager
+import android.content.Context
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.os.Build
 import com.awasigogera.voicecalculator.BuildConfig
 import com.awasigogera.voicecalculator.domain.Language
+import com.awasigogera.voicecalculator.domain.SpeechModelStatus
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
 import com.k2fsa.sherpa.onnx.OfflineMoonshineModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizer
@@ -17,14 +21,17 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.math.abs
 
-fun localEngine(assets: AssetManager): SpeechRecognitionEngine =
-    if (BuildConfig.DEBUG) LocalEngine(assets) else UnavailableSpeechEngine
+fun localEngine(context: Context): SpeechRecognitionEngine =
+    if (BuildConfig.BUNDLED_SPEECH || BuildConfig.DEBUG) LocalEngine(context.applicationContext)
+    else UnavailableSpeechEngine
 
 private const val RATE = 16000
 private const val FRAME = RATE / 50
 private const val MAX_FRAMES = 15 * 50
 
-private class LocalEngine(private val assets: AssetManager) : SpeechRecognitionEngine {
+private class LocalEngine(context: Context) : SpeechRecognitionEngine {
+    private val assets = context.assets
+    private val activityManager = context.getSystemService(ActivityManager::class.java)
     @Volatile private var finishRequested = false
     override fun finish() { finishRequested = true }
     private val session = Mutex()
@@ -36,41 +43,76 @@ private class LocalEngine(private val assets: AssetManager) : SpeechRecognitionE
                 "cached_decode.onnx", "tokens.txt"))
     }
 
-    override fun isReady(language: Language) = language in supported
+    override val modelStates = MutableStateFlow(supported.mapValues {
+        if (BuildConfig.BUNDLED_SPEECH) SpeechModelStatus.BUNDLED else SpeechModelStatus.EVALUATION
+    })
 
-    override suspend fun transcribe(language: Language, onProcessing: () -> Unit) = session.withLock {
+    override suspend fun transcribe(
+        language: Language,
+        onListening: () -> Unit,
+        onProcessing: () -> Unit
+    ) = session.withLock {
         finishRequested = false
-        val folder = supported.getValue(language)
-        var captured: FloatArray? = null
-        try {
-            withContext(Dispatchers.IO) { captured = capture() }
-        } catch (failure: Throwable) {
-            captured?.fill(0f)
-            throw failure
-        }
-        val audio = requireNotNull(captured)
-        try {
-            currentCoroutineContext().ensureActive()
-            onProcessing()
-            val text = withContext(Dispatchers.Default) { decode(folder, audio) }
-            val other = if (language == Language.URDU) Language.HINDI else Language.URDU
-            val alternative = supported[other]?.let { otherFolder ->
-                try {
-                    withContext(Dispatchers.Default) { decode(otherFolder, audio) }
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    null // Primary text remains reviewable if comparison fails.
-                } catch (_: LinkageError) {
-                    null
+        withContext(Dispatchers.Default) {
+            var captured: FloatArray? = null
+            try {
+                val text = withRecognizer(language) { recognizer ->
+                    withContext(Dispatchers.Main.immediate) { onListening() }
+                    withContext(Dispatchers.IO) { captured = capture() }
+                    withContext(Dispatchers.Main.immediate) { onProcessing() }
+                    decode(recognizer, requireNotNull(captured))
                 }
+                val other = if (language == Language.URDU) Language.HINDI else Language.URDU
+                val alternative = if (other in supported) {
+                    try {
+                        withRecognizer(other) { decode(it, requireNotNull(captured)) }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        null // The primary transcription stays reviewable.
+                    }
+                } else null
+                TranscriptionResult(text, language, alternative?.takeUnless { it == text })
+            } finally {
+                captured?.fill(0f)
             }
-            TranscriptionResult(text, language, alternative?.takeUnless { it == text })
+        }
+    }
+
+    private suspend fun <T> withRecognizer(
+        language: Language,
+        action: suspend (OfflineRecognizer) -> T
+    ): T {
+        currentCoroutineContext().ensureActive()
+        val recognizer = try {
+            val memory = ActivityManager.MemoryInfo()
+            activityManager?.getMemoryInfo(memory)
+            check(!memory.lowMemory) { "Android reports low memory" }
+            openRecognizer(supported.getValue(language))
+        } catch (failure: Exception) {
+            mark(language, SpeechModelStatus.ENGINE_ERROR)
+            throw failure
         } catch (failure: LinkageError) {
+            mark(language, SpeechModelStatus.ENGINE_ERROR)
+            throw IllegalStateException("Speech runtime unavailable", failure)
+        } catch (failure: OutOfMemoryError) {
+            mark(language, SpeechModelStatus.ENGINE_ERROR)
+            throw IllegalStateException("Insufficient memory for local speech", failure)
+        }
+        try {
+            mark(language, SpeechModelStatus.INITIALIZED)
+            currentCoroutineContext().ensureActive()
+            return action(recognizer)
+        } catch (failure: LinkageError) {
+            mark(language, SpeechModelStatus.ENGINE_ERROR)
             throw IllegalStateException("Speech runtime unavailable", failure)
         } finally {
-            audio.fill(0f)
+            recognizer.release()
         }
+    }
+
+    private fun mark(language: Language, status: SpeechModelStatus) {
+        modelStates.update { it + (language to status) }
     }
 
     // One short shop phrase. Non-blocking reads let lifecycle cancellation release the mic.
@@ -80,9 +122,9 @@ private class LocalEngine(private val assets: AssetManager) : SpeechRecognitionE
         val encoding = AudioFormat.ENCODING_PCM_16BIT
         val minimum = AudioRecord.getMinBufferSize(RATE, channel, encoding)
         require(minimum > 0)
+        val samples = ShortArray(FRAME * MAX_FRAMES)
         val recorder = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, RATE, channel,
             encoding, maxOf(minimum, FRAME * 16))
-        val samples = ShortArray(FRAME * MAX_FRAMES)
         try {
             check(recorder.state == AudioRecord.STATE_INITIALIZED)
             currentCoroutineContext().ensureActive()
@@ -126,7 +168,7 @@ private class LocalEngine(private val assets: AssetManager) : SpeechRecognitionE
         }
     }
 
-    private suspend fun decode(folder: String, samples: FloatArray): String {
+    private fun openRecognizer(folder: String): OfflineRecognizer {
         val model = OfflineModelConfig(
             moonshine = OfflineMoonshineModelConfig(
                 preprocessor = "$folder/preprocess.onnx",
@@ -137,20 +179,20 @@ private class LocalEngine(private val assets: AssetManager) : SpeechRecognitionE
             tokens = "$folder/tokens.txt",
             numThreads = 2
         )
-        val recognizer = OfflineRecognizer(assetManager = assets, config = OfflineRecognizerConfig(modelConfig = model))
+        return OfflineRecognizer(assetManager = assets, config = OfflineRecognizerConfig(modelConfig = model))
+    }
+
+    private suspend fun decode(recognizer: OfflineRecognizer, samples: FloatArray): String {
+        currentCoroutineContext().ensureActive()
+        val stream = recognizer.createStream()
         try {
+            stream.acceptWaveform(samples, RATE)
+            recognizer.decode(stream)
             currentCoroutineContext().ensureActive()
-            val stream = recognizer.createStream()
-            try {
-                stream.acceptWaveform(samples, RATE)
-                recognizer.decode(stream)
-                currentCoroutineContext().ensureActive()
-                return recognizer.getResult(stream).text.trim().also { check(it.isNotEmpty()) }
-            } finally {
-                stream.release()
-            }
+            return recognizer.getResult(stream).text.trim()
+                .also { check(it.isNotEmpty() && it.length <= 1500) }
         } finally {
-            recognizer.release()
+            stream.release()
         }
     }
 }

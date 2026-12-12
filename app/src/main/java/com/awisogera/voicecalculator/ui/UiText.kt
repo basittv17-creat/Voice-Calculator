@@ -46,11 +46,20 @@ fun Language.notice(notice: Notice) = when (notice) {
         "यह बिल बदल गया है या हट चुका है। इतिहास से नया संस्करण खोलें।")
 }
 
+fun Language.modelStatus(status: SpeechModelStatus) = when (status) {
+    SpeechModelStatus.UNAVAILABLE -> pick("آف لائن ماڈل دستیاب نہیں۔", "ऑफ़लाइन मॉडल उपलब्ध नहीं है।")
+    SpeechModelStatus.EVALUATION -> text(Label.EVALUATION)
+    SpeechModelStatus.BUNDLED -> pick("Shruti ماڈل موجود ہے۔ پہلی ریکارڈنگ پر کھلے گا۔", "Shruti मॉडल मौजूद है। पहली रिकॉर्डिंग पर खुलेगा।")
+    SpeechModelStatus.INITIALIZED -> pick("آف لائن ماڈل کامیابی سے کھل چکا ہے۔ ہر رقم چیک کریں۔", "ऑफ़लाइन मॉडल खुल चुका है। हर राशि जाँचें।")
+    SpeechModelStatus.ENGINE_ERROR -> pick("آف لائن ماڈل کھل نہیں سکا۔ دوبارہ کوشش کریں۔", "ऑफ़लाइन मॉडल खुल नहीं सका। फिर कोशिश करें।")
+}
+
 fun Language.voiceState(state: VoiceInputState) = when (state) {
     VoiceInputState.Idle -> pick("مائیک تیار ہے۔", "माइक तैयार है।")
     VoiceInputState.RequestingPermission -> pick("مائیک کی اجازت درکار ہے۔", "माइक की अनुमति चाहिए।")
     VoiceInputState.PermissionDenied -> pick("مائیک کی اجازت نہیں ملی۔ فون کی سیٹنگز سے اجازت دے سکتے ہیں۔",
         "माइक की अनुमति नहीं मिली। फ़ोन की सेटिंग से अनुमति दे सकते हैं।")
+    VoiceInputState.Preparing -> pick("آف لائن ماڈل کھولا جا رہا ہے…", "ऑफ़लाइन मॉडल खोला जा रहा है…")
     VoiceInputState.Listening -> pick("سن رہا ہے…", "सुन रहा है…")
     VoiceInputState.Processing -> pick("متن تیار ہو رہا ہے…", "टेक्स्ट तैयार हो रहा है…")
     VoiceInputState.ModelUnavailable -> pick("تصدیق شدہ آف لائن ماڈل نصب نہیں۔", "सत्यापित ऑफ़लाइन मॉडल स्थापित नहीं है।")

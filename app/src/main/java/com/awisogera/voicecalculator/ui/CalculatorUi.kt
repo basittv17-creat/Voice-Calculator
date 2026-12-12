@@ -25,7 +25,6 @@ import androidx.compose.ui.unit.dp
 import com.awasigogera.voicecalculator.BuildConfig
 import com.awasigogera.voicecalculator.domain.*
 import com.awasigogera.voicecalculator.export.ExportFormat
-import com.awasigogera.voicecalculator.voice.VoiceInputState
 
 @Composable
 fun CalculatorUi(
@@ -368,8 +367,12 @@ private fun Preferences(model: BillViewModel, onGuide: () -> Unit) {
                 { Text(language.text(Label.NATIVE_DIGITS)) }, enabled = !model.busy)
         }
         Section(language.text(Label.SPEECH_MODEL))
-        Text(settings.speechModel ?: language.voiceState(VoiceInputState.ModelUnavailable))
-        if (settings.speechModel != null) Text(language.text(Label.EVALUATION))
+        val speechStates by model.speech.modelStates.collectAsState()
+        Language.entries.forEach { option ->
+            val status = speechStates[option] ?: SpeechModelStatus.UNAVAILABLE
+            val name = option.pick("اردو", "हिन्दी")
+            Text("$name · " + option.modelStatus(status))
+        }
         OutlinedButton(onClick = { model.open(Screen.VOICE) }) {
             Text(language.text(Label.VOICE_TEST))
         }

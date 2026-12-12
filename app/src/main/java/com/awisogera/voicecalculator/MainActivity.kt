@@ -73,9 +73,9 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onStop() {
+    override fun onPause() {
         model.stopMicrophone()
-        super.onStop()
+        super.onPause()
     }
 
     private fun chooseDestination(format: ExportFormat) {

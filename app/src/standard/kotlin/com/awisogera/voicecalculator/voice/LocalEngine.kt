@@ -1,6 +1,6 @@
 package com.awasigogera.voicecalculator.voice
 
-import android.content.res.AssetManager
+import android.content.Context
 
 @Suppress("UNUSED_PARAMETER")
-fun localEngine(assets: AssetManager): SpeechRecognitionEngine = UnavailableSpeechEngine
+fun localEngine(context: Context): SpeechRecognitionEngine = UnavailableSpeechEngine

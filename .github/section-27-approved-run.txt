@@ -1,1 +1,1 @@
-Section 27 owner-authorized debug APK and emulator checks, attempt 1.
+Section 27 second attempt: select the official API 37.0 package.

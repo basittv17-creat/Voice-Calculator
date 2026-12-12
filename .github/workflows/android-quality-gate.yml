@@ -53,7 +53,7 @@ jobs:
           echo "$RUNNER_TEMP/gradle-9.3.1/bin" >> "$GITHUB_PATH"
           sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           (set +o pipefail; yes | "$sdk" --licenses >/dev/null)
-          "$sdk" "platforms;android-37" "build-tools;36.0.0"
+          "$sdk" "platforms;android-37.0" "build-tools;36.0.0"
       - name: Assemble and verify standard debug APK
         id: apk
         if: ${{ !cancelled() && steps.tools.outcome == 'success' }}

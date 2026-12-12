@@ -59,3 +59,7 @@ service-account*.json
 !/app/offline-speech/assets/models/ur/encode.onnx
 !/app/offline-speech/assets/models/ur/uncached_decode.onnx
 !/app/offline-speech/assets/models/ur/cached_decode.onnx
+
+# Local Android quality outputs
+/apk-delivery/
+/quality-reports/

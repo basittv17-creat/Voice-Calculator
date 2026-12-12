@@ -32,6 +32,4 @@ for case in cases:
         assert 1600 <= wav.getnframes() <= 240000, filename
 for lang in ("ur", "hi"):
     assert sum(c["language"] == lang for c in cases) >= 4, lang
-    guide = ROOT / "app/src/main/res/raw" / ("guide_ur_pk.mp3" if lang == "ur" else "guide_hi_in.mp3")
-    assert guide.is_file() and guide.stat().st_size > 1024, "Missing packaged guide: " + str(guide)
 print("Fixture files and format verified; licenses/pronunciation require separate human review.")

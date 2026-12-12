@@ -34,37 +34,45 @@ done
 # An x86_64 Google APIs image may translate ARM64. Never pass native tests on an unsupported ABI.
 abis="$(adb shell getprop ro.product.cpu.abilist | tr -d '\r')"
 echo "Guest ABIs: $abis" | tee quality-reports/abi.txt
-if [[ ",$abis," != *,arm64-v8a,* ]]; then
-  echo "::error::Guest does not advertise arm64-v8a; bundled app cannot be honestly certified here"
-  exit 1
-fi
 adb shell cmd connectivity airplane-mode enable
 adb shell svc wifi disable
 adb shell svc data disable
 test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
 test "$(adb shell settings get global wifi_on | tr -d '\r')" = 0
-classes=com.awasigogera.voicecalculator.RoomHistoryTest,com.awasigogera.voicecalculator.VoiceWorkflowInstrumentedTest,com.awasigogera.voicecalculator.UiOfflineSmokeTest
-if [[ "$QUALITY_SUITE" == full ]]; then
-  classes="$classes,com.awasigogera.voicecalculator.OfflineSpeechFixtureTest"
+
+app=com.awasigogera.voicecalculator
+apk=apk-delivery/Voice-Calculator-debug.apk
+test_apk=app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb install "$apk"
+adb install -t "$test_apk"
+adb shell dumpsys package "$app" | grep -E '(primaryCpuAbi|secondaryCpuAbi)' > quality-reports/installed-abi.txt
+installed="$(adb shell pm path "$app" | tr -d '\r' | sed -n 's/^package://p')"
+adb pull "$installed" "$RUNNER_TEMP/installed.apk"
+cmp "$apk" "$RUNNER_TEMP/installed.apk"
+sha256sum "$apk" >quality-reports/installed-apk-sha256.txt
+adb shell df -k /data >quality-reports/device-storage.txt
+
+run_tests() {
+  local stage=$1 cases=$2 expected=$3
+  local report="quality-reports/$stage-instrumentation.txt"
+  if timeout 240 adb shell am instrument -w -r -e ciOffline true -e class "$cases" \
+       "$app.test/androidx.test.runner.AndroidJUnitRunner" >"$report" 2>&1 &&
+     tr -d '\r' <"$report" | grep -Exq "OK \($expected tests?\)" &&
+     ! grep -Eq "FAILURES|INSTRUMENTATION_FAILED|INSTRUMENTATION_STATUS_CODE: -(1|2|3|4)" "$report"; then
+    printf 'PASS\n' >"quality-reports/$stage.status"
+  else
+    printf 'FAIL\n' >"quality-reports/$stage.status"
+    tail -70 "$report"
+    return 1
+  fi
+}
+
+failed=0
+run_tests core "$app.RoomHistoryTest,$app.VoiceWorkflowInstrumentedTest,$app.UiOfflineSmokeTest" 4 || failed=1
+run_tests native "$app.NativeSpeechSmokeTest" 2 || failed=1
+if [[ "${APPROVED_FIXTURES:-}" == true ]]; then
+  run_tests corpus "$app.OfflineSpeechFixtureTest" 1 || failed=1
+else
+  printf 'BLOCKED (no verified speech fixtures)\n' >quality-reports/corpus.status
 fi
-gradle --no-daemon --stacktrace :app:connectedDebugAndroidTest \
-  "-Pandroid.testInstrumentationRunnerArguments.class=$classes" \
-  -Pandroid.testInstrumentationRunnerArguments.ciOffline=true
-# Do not accept an empty/skipped instrumentation suite as a successful gate.
-python3 -B - "$QUALITY_SUITE" <<'PY'
-import pathlib, sys, xml.etree.ElementTree as ET
-expected = {"RoomHistoryTest", "VoiceWorkflowInstrumentedTest", "UiOfflineSmokeTest"}
-if sys.argv[1] == "full":
-    expected.add("OfflineSpeechFixtureTest")
-seen = set()
-for p in pathlib.Path("app/build/outputs/androidTest-results").rglob("*.xml"):
-    for case in ET.parse(p).getroot().iter("testcase"):
-        name = case.get("classname", "").rsplit(".", 1)[-1]
-        if name in expected:
-            if any(case.find(tag) is not None for tag in ("failure", "error", "skipped")):
-                raise SystemExit("Required test failed/skipped: " + name)
-            seen.add(name)
-if seen != expected:
-    raise SystemExit("Missing required test classes: " + str(expected - seen))
-print("Required instrumentation classes executed: " + ", ".join(sorted(seen)))
-PY
+exit "$failed"

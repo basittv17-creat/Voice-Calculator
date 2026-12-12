@@ -49,11 +49,11 @@ test "$(adb shell settings get global wifi_on | tr -d '\r')" = 0
 app=com.awasigogera.voicecalculator
 apk=apk-delivery/Voice-Calculator-debug.apk
 test_apk=app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-adb install "$apk"
-adb install -t "$test_apk"
+timeout 90 adb install "$apk"
+timeout 45 adb install -t "$test_apk"
 adb shell dumpsys package "$app" | grep -E '(primaryCpuAbi|secondaryCpuAbi)' > quality-reports/installed-abi.txt
 installed="$(adb shell pm path "$app" | tr -d '\r' | sed -n 's/^package://p')"
-adb pull "$installed" "$RUNNER_TEMP/installed.apk"
+timeout 90 adb pull "$installed" "$RUNNER_TEMP/installed.apk"
 cmp "$apk" "$RUNNER_TEMP/installed.apk"
 sha256sum "$apk" >quality-reports/installed-apk-sha256.txt
 adb shell df -k /data >quality-reports/device-storage.txt

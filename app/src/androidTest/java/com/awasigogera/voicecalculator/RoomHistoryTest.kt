@@ -53,13 +53,15 @@ class RoomHistoryTest {
             val db = Room.databaseBuilder(context, BillingDatabase::class.java, name)
                 .addMigrations(MIGRATION_1_2).build()
             try {
-                    val repo = BillingRepository(db)
-                    val bill = repo.history.first().single()
-                    assertEquals("VC-000001", bill.number)
-                    assertEquals(UnitType.KG, bill.draft.items.single().rateUnit)
-                    assertEquals("200.00", bill.totals.grandTotal.toPlainString())
-                    assertNull(repo.recover())
-                }
+                val repo = BillingRepository(db)
+                val bill = repo.history.first().single()
+                assertEquals("VC-000001", bill.number)
+                assertEquals(UnitType.KG, bill.draft.items.single().rateUnit)
+                assertEquals("200.00", bill.totals.grandTotal.toPlainString())
+                assertNull(repo.recover())
+            } finally {
+                db.close()
+            }
         } finally {
             context.deleteDatabase(name)
         }

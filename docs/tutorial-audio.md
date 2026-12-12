@@ -20,3 +20,10 @@ First-use auto-play attempts are tracked separately for Urdu and Hindi until ack
 Playback now requests transient Android audio focus, stops on focus loss and relinquishes focus on completion, dismissal, pause and failures. A denied focus request leaves the script visible and offers replay. The guide is excluded during microphone permission, preparation, capture and processing. An interrupted TTS callback cannot publish a cached recording.
 
 No bundled recording of either script was added. The available publisher MMS Hindi and Urdu checkpoints are CC BY-NC 4.0 and were therefore excluded from the commercial distribution path. No other exact-script audio with verified redistribution permission and native-speaker review for both languages was available here. The blocker is an approved recording or a commercially usable generator plus native pronunciation review. Installed non-network TTS, previously cached fixed lessons and readable text remain available according to the device. A new installation without a local voice still needs the approved bundled recordings for audible first use.
+
+## Section 27 generation attempt
+
+AI4Bharat's published Indic Parler-TTS model lists Urdu and Hindi and declares Apache-2.0 for the model. The publisher's free demo was paused and its API returned HTTP 503 during this session. The model card alone did not establish commercial redistribution rights for the exact recordings or native-speaker pronunciation approval. No private text or voice was sent and no generated audio was bundled. The authorized APK and independent tests do not require these two files.
+
+Publisher: https://huggingface.co/ai4bharat/indic-parler-tts
+Demo: https://huggingface.co/spaces/ai4bharat/indic-parler-tts

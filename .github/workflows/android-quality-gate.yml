@@ -13,9 +13,6 @@ on:
         type: choice
         options: [core, full]
         default: core
-  push:
-    branches: [main]
-    paths: [.github/section-29-approved-run.txt]
 
 permissions:
   contents: read
@@ -25,7 +22,7 @@ concurrency:
 
 jobs:
   quality:
-    if: github.ref == 'refs/heads/main' && (inputs.authorize_debug_test_build == true || github.event_name == 'push')
+    if: github.ref == 'refs/heads/main' && inputs.authorize_debug_test_build == true
     runs-on: ubuntu-22.04
     timeout-minutes: 40
     env:

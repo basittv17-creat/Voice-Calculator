@@ -80,3 +80,7 @@ Section 27 authorizes the debug APK and emulator checks. See the [Android qualit
 [Section 27 run history and test evidence](docs/android-qa-section-27.md).
 
 The latest verified [debug APK ZIP](https://github.com/basittv17-creat/Voice-Calculator/actions/runs/49004697311/artifacts/16628964922) was installed by SHA-256 in the API 35 emulator. The run passed 30 JVM and nine Android tests. See the [quality ZIP](https://github.com/basittv17-creat/Voice-Calculator/actions/runs/49004697311/artifacts/16629986591) for evidence and restrictions. The artifacts expire on 19 December 2026.
+
+## Section 29
+
+[Voice-first design, verified APK and test report](docs/voice-qa-section-29.md). Real spoken grocery billing and physical phone acceptance remain open.

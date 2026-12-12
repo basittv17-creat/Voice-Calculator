@@ -1,1 +1,0 @@
-Authorized Section 27 retest: wait for Android user unlock and log the actual default network and radio state.

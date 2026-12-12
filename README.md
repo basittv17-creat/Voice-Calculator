@@ -4,7 +4,7 @@ A local-first Android bill calculator for Pakistani Urdu and Hindi. The Kotlin a
 
 **Current Section 25 coding estimate:** 83/85 weighted points (98% rounded, 2% remaining), excluding mobile acceptance. Both real Shruti packs remain bundled and checksum-verified. The Kotlin source now supports provisional local text during capture via bounded prefix decoding. The required licensed, pronunciation-reviewed tutorial recordings remain pending. Automated emulator results and physical-phone acceptance are tracked separately. See the [source tracker](MASTER_COMMAND.md#256-source-milestone) and [device checklist](docs/device-checklist.md).
 
-## Project setup for a future authorized build
+## Android build configuration
 
 | Setting | Value |
 |---|---|
@@ -14,7 +14,7 @@ A local-first Android bill calculator for Pakistani Urdu and Hindi. The Kotlin a
 | Android SDK | Minimum 24, compile and target 37 |
 | Application ID and version | `com.awasigogera.voicecalculator`, version code 1, name 1.0 |
 
-Private Play Console registrations still need an owner-side check before a release. The source-only repository includes the Gradle Kotlin DSL configuration. A local installation of Gradle 9.3.1 is required for a future build because the wrapper JAR would be a binary.
+Private Play Console registrations still need an owner-side check before a release. The source-only repository includes the Gradle Kotlin DSL configuration. The GitHub quality gate installs the pinned Gradle distribution. A local build uses Gradle 9.3.1.
 
 Version references: [AGP](https://developer.android.com/build/releases/agp-9-1-0-release-notes), [Android 17 SDK](https://developer.android.com/about/versions/17/setup-sdk), [Compose compiler](https://developer.android.com/develop/ui/compose/setup-compose-dependencies-and-compiler), [Compose BOM](https://maven.google.com/web/index.html#androidx.compose:compose-bom:2025.10.01), [Room](https://developer.android.com/jetpack/androidx/releases/room), [KSP](https://developer.android.com/build/migrate-to-ksp).
 
@@ -33,7 +33,7 @@ Version references: [AGP](https://developer.android.com/build/releases/agp-9-1-0
 - [Source privacy audit and storage behavior](docs/privacy.md)
 - [Room schema and migration strategy](docs/database.md)
 
-The repository is public. No license for this application's source has been selected. No build, compilation, package generation, signing, or device test has been performed for this source milestone.
+The repository is public. No license for this application's source has been selected. Section 27 authorizes standard debug APK delivery and automated testing.
 
 
 ## Section 19 source audit
@@ -76,3 +76,7 @@ The models occupy 53,891,294 bytes for Urdu and 53,319,232 bytes for Hindi befor
 ## Debug APK and automated tests
 
 Section 27 authorizes the debug APK and emulator checks. See the [Android quality gate](docs/android-quality-gate.md) for scope, artifact verification, test results and remaining evidence. Download the APK ZIP and test report ZIP from the relevant [Actions run](https://github.com/basittv17-creat/Voice-Calculator/actions/workflows/android-quality-gate.yml).
+
+[Section 27 run history and test evidence](docs/android-qa-section-27.md).
+
+The latest verified [debug APK ZIP](https://github.com/basittv17-creat/Voice-Calculator/actions/runs/49004697311/artifacts/16628964922) was installed by SHA-256 in the API 35 emulator. The run passed 30 JVM and nine Android tests. See the [quality ZIP](https://github.com/basittv17-creat/Voice-Calculator/actions/runs/49004697311/artifacts/16629986591) for evidence and restrictions. The artifacts expire on 19 December 2026.

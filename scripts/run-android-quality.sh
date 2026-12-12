@@ -35,6 +35,18 @@ done
 test "$booted" = 1 || { echo "::error::Emulator failed to boot"; tail -80 quality-reports/emulator.log; exit 1; }
 echo "Emulator boot complete"
 adb shell input keyevent 82
+adb shell wm dismiss-keyguard
+unlocked=0
+for attempt in $(seq 1 40); do
+  user_state="$(timeout 5 adb shell am get-started-user-state 0 | tr -d '\r')"
+  if [[ "$user_state" == *RUNNING_UNLOCKED* ]]; then
+    unlocked=1
+    break
+  fi
+  sleep 2
+done
+test "$unlocked" = 1 || { echo "::error::Android user did not unlock: $user_state"; exit 1; }
+echo "Android user unlocked"
 for setting in window_animation_scale transition_animation_scale animator_duration_scale; do
   adb shell settings put global "$setting" 0
 done
@@ -42,25 +54,31 @@ done
 abis="$(adb shell getprop ro.product.cpu.abilist | tr -d '\r')"
 echo "Guest ABIs: $abis" | tee quality-reports/abi.txt
 verify_emulator_offline() {
+  # This disposable emulator must not remember a Wi-Fi override in airplane mode.
+  adb shell settings put global airplane_mode_radios cell,bluetooth,wifi,nfc,wimax
+  adb shell settings put global airplane_mode_toggleable_radios bluetooth,nfc
   adb shell cmd connectivity airplane-mode enable
-  adb shell svc wifi disable
+  adb shell cmd wifi set-wifi-enabled disabled
   adb shell svc data disable
-  for attempt in $(seq 1 20); do
-    local state
-    state="$(adb shell cmd wifi status | tr -d '\r')"
-    if grep -Fxq 'Wifi is disabled' <<<"$state" &&
-       [[ "$(adb shell settings get global airplane_mode_on | tr -d '\r')" == 1 ]] &&
-       [[ "$(adb shell settings get global mobile_data | tr -d '\r')" == 0 ]]; then
-      printf 'Airplane mode enabled, mobile data disabled, %s\n' "$state" |
-        tee -a quality-reports/offline-state.txt
+  for attempt in $(seq 1 30); do
+    local wifi airplane data network
+    wifi="$(timeout 10 adb shell cmd wifi status | tr -d '\r' | sed -n '1p')"
+    airplane="$(adb shell settings get global airplane_mode_on | tr -d '\r')"
+    data="$(adb shell settings get global mobile_data | tr -d '\r')"
+    network="$(timeout 10 adb shell dumpsys connectivity | tr -d '\r' | grep -m 1 -F 'Active default network:' || true)"
+    printf 'Offline check %s: airplane=%s mobile_data=%s wifi=%s default=%s\n' \
+      "$attempt" "$airplane" "$data" "$wifi" "$network" >>quality-reports/offline-state.txt
+    if [[ "$airplane" == 1 && "$wifi" == 'Wifi is disabled' &&
+          "$network" == *'Active default network: none'* && ( "$data" == 0 || "$data" == null ) ]]; then
+      tail -1 quality-reports/offline-state.txt
       return 0
     fi
     sleep 1
   done
+  tail -5 quality-reports/offline-state.txt
   echo "::error::Emulator did not settle into the required offline state"
   return 1
 }
-verify_emulator_offline
 
 app=com.awasigogera.voicecalculator
 apk=apk-delivery/Voice-Calculator-debug.apk

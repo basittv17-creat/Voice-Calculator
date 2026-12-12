@@ -1,1 +1,1 @@
-Authorized Section 27 retest: verify actual Android Wi-Fi radio state.
+Authorized Section 27 retest: wait for Android user unlock and log the actual default network and radio state.

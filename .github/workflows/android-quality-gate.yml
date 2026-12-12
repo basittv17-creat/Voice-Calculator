@@ -21,12 +21,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: voice-calculator-quality-main
+  group: voice-calculator-apk-verification-main
 
 jobs:
   quality:
     if: github.ref == 'refs/heads/main' && (inputs.authorize_debug_test_build == true || github.event_name == 'push')
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-22.04
     timeout-minutes: 40
     env:
       QUALITY_SUITE: ${{ inputs.suite || 'core' }}
@@ -80,6 +80,25 @@ jobs:
             test -s "app/src/main/res/raw/guide_${language}.mp3" || exit 0
           done
           echo "guides=true" >> "$GITHUB_OUTPUT"
+      - name: Record host verification and APK metadata
+        if: ${{ !cancelled() && steps.apk.outcome == 'success' }}
+        env:
+          APK_RESULT: ${{ steps.apk.outcome }}
+          UNIT_RESULT: ${{ steps.unit.outcome }}
+          LINT_RESULT: ${{ steps.lint.outcome }}
+          DEVICE_RESULT: pending
+          GUIDES: ${{ steps.audio.outputs.guides }}
+          APK_METADATA_ONLY: "true"
+        run: python3 -B scripts/summarize-android-quality.py
+      - name: Deliver verified installable APK
+        if: ${{ always() && steps.apk.outcome == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: Voice-Calculator-APK-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          retention-days: 7
+          if-no-files-found: error
+          compression-level: 0
+          path: apk-delivery/
       - name: Prepare instrumentation APK and accelerated emulator
         id: emulator
         if: ${{ !cancelled() && steps.apk.outcome == 'success' }}
@@ -95,9 +114,11 @@ jobs:
           "$ANDROID_HOME/emulator/emulator" -accel-check
       - name: Test exact APK offline
         id: device
+        timeout-minutes: 12
         if: ${{ !cancelled() && steps.emulator.outcome == 'success' }}
         env:
           APPROVED_FIXTURES: ${{ steps.audio.outputs.speech }}
+          PACKAGED_GUIDES: ${{ steps.audio.outputs.guides }}
         run: bash scripts/run-android-quality.sh
       - name: Record quality status and finalize artifact metadata
         if: ${{ always() }}
@@ -108,15 +129,6 @@ jobs:
           DEVICE_RESULT: ${{ steps.device.outcome }}
           GUIDES: ${{ steps.audio.outputs.guides }}
         run: python3 -B scripts/summarize-android-quality.py
-      - name: Deliver verified installable APK
-        if: ${{ always() && steps.apk.outcome == 'success' }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: Voice-Calculator-APK-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
-          retention-days: 7
-          if-no-files-found: error
-          compression-level: 0
-          path: apk-delivery/
       - name: Upload quality evidence
         if: ${{ always() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

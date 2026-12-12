@@ -1,1 +1,1 @@
-Section 27 third attempt: correct the KSP built-in Kotlin incompatibility and exercise manual exports.
+Section 27 fourth attempt: retain the verified APK before the Ubuntu 22.04 offline emulator run.

@@ -8,7 +8,7 @@ Open [Android APK and emulator quality gate](https://github.com/basittv17-creat/
 
 The APK ZIP contains `Voice-Calculator-debug.apk`, `SHA256SUMS.txt`, and `BUILD-INFO.txt`. It expires after seven days. The separate quality ZIP contains JUnit, lint, emulator, ADB instrumentation, and APK verification evidence as available. A valid APK remains downloadable if an independent test fails. Read its testing status before installing. Compare the extracted APK with `sha256sum -c SHA256SUMS.txt` where available.
 
-The job uses GitHub's standard public Ubuntu runner, JDK 17, Gradle 9.3.1 with the published SHA-256, and the SDK package `platforms;android-37.0`. Build Tools 36.0.0 provides APK verification utilities. `:app:assembleDebug` builds the normal app with both model packs. The gate verifies the Android debug signature, package/version, APK ZIP CRCs, manifest network permission absence, JNI libraries, all ten packaged model hashes, and notice bytes. It installs that exact app APK and checks the installed bytes before tests. The separate test APK stays on the runner.
+The job uses GitHub's standard public Ubuntu 22.04 runner, JDK 17, Gradle 9.3.1 with the published SHA-256, and the SDK package `platforms;android-37.0`. Build Tools 36.0.0 provides APK verification utilities. `:app:assembleDebug` builds the normal app with both model packs. The gate verifies the Android debug signature, package/version, APK ZIP CRCs, manifest network permission absence, JNI libraries, all ten packaged model hashes, and notice bytes. It uploads the verified APK before emulator startup so runner failure cannot erase it. It installs that exact app APK and checks the installed bytes before tests. The separate test APK stays on the runner.
 
 ## Test groups and limitations
 

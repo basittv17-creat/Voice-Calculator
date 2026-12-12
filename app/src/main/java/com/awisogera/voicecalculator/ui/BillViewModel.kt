@@ -94,7 +94,7 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
         selected = null
         screen = Screen.HISTORY
     }
-    private fun workspace() = Workspace(draft, pending, transcript, draftStartedAt, favorites, shop)
+    private fun workspace() = Workspace(draft, pending, transcript, draftStartedAt, favorites, shop, calculationIds, calculatedText)
     fun updateShop(name: String) {
         shop = name
         if (draft.savedId == null) draft = draft.copy(shop = name)
@@ -117,6 +117,8 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
             draft.discount.isNotBlank() || draft.received.isNotBlank()
         )
 
+    private var calculationIds by mutableStateOf(emptySet<String>())
+    private var calculatedText by mutableStateOf("")
     init {
         viewModelScope.launch {
             repository.history.catch {
@@ -132,6 +134,8 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
                 repository.recover()?.let {
                     draft = it.draft
                     pending = it.pending
+                    calculationIds = it.calculationIds
+                    calculatedText = it.calculatedText
                     transcript = it.input
                     draftStartedAt = it.started
                     favorites = it.favorites
@@ -257,6 +261,10 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
         val index = pending.indexOfFirst { it.id == row.id }
         if (index < 0 || index + count > pending.size) return
         undo = null
+        if (row.id in calculationIds) {
+            calculationIds = calculationIds - pending.drop(index).take(count).map { it.id }.toSet() + replacements.map { it.id }
+            if (calculationIds.isEmpty()) calculatedText = ""
+        }
         pending = pending.take(index) + replacements + pending.drop(index + count)
     }
 
@@ -266,13 +274,15 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
     }
 
     fun confirmRows() {
+        if (staleCalculation) return
         val (next, remaining) = Batch.apply(draft, pending)
         if (next == draft) return
         undo = draft to pending
         draft = next
-        if (remaining.size < pending.size && calculationIds.isNotEmpty()) {
+        if (next.items.any { it.id in calculationIds }) {
             if (transcript == calculatedText) updateTranscript("")
             calculationIds = emptySet()
+            calculatedText = ""
         }
         pending = remaining
     }
@@ -290,7 +300,7 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
         if (id != null) {
             val row = pending.firstOrNull { it.id == id } ?: return
             revise(row, listOf(row.copy(correction = item.copy(id = id, originalPhrase = row.raw), selected = true)))
-            open(Screen.VOICE)
+            open(editorParent)
             return
         }
         val before = draft
@@ -411,6 +421,10 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
     fun reviewText() {
         if (practicing) return
         if (transcript.isBlank()) return
+        if (calculationIds.isNotEmpty()) {
+            calculateSpeech()
+            return
+        }
         appendSession(transcript)
         updateTranscript("")
     }
@@ -420,10 +434,11 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
         pending = pending + Batch.parse(text)
     }
 
+    var previewText by mutableStateOf("")
+        private set
     var problem by mutableStateOf("")
         private set
-    private var calculationIds = emptySet<String>()
-    private var calculatedText = ""
+    val staleCalculation get() = calculationIds.isNotEmpty() && transcript != calculatedText
     fun calculateSpeech() {
         if (transcript.isBlank() || transcript == calculatedText && calculationIds.isNotEmpty()) return
         val rows = Batch.parse(transcript)
@@ -442,6 +457,7 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
     }
 
     fun cancelVoice() {
+        previewText = ""
         generation++
         voiceJob?.cancel()
         voiceJob = null
@@ -461,6 +477,7 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
         }
         val practice = practicing
         problem = ""
+        previewText = ""
         speech.compare(screen == Screen.VOICE)
         voiceState = VoiceInputState.Preparing
         val request = ++generation
@@ -469,7 +486,10 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
                 val result = speech.transcribe(language, onListening = {
                     if (request == generation) voiceState = VoiceInputState.Listening()
                 }, onPartial = { text ->
-                    if (request == generation) voiceState = voiceState.withProvisional(text)
+                    if (request == generation && voiceState is VoiceInputState.Listening) {
+                        voiceState = voiceState.withProvisional(text)
+                        previewText = (voiceState as? VoiceInputState.Listening)?.provisional.orEmpty()
+                    }
                 }, onProcessing = {
                     if (request == generation) voiceState = VoiceInputState.Processing
                 })
@@ -479,6 +499,7 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
                     val combined = listOf(transcript, result.text).filter { it.isNotBlank() }.joinToString("\n")
                     check(combined.length <= 1500) { "limit" }
                     updateTranscript(combined)
+                    previewText = ""
                     voiceState = VoiceInputState.Idle
                     return@launch
                 }
@@ -495,6 +516,14 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
                         e.message?.contains("memory") == true -> "memory"
                         else -> e.message.orEmpty()
                     }
+                    if (screen == Screen.HOME && previewText.isNotBlank() && problem != "limit") {
+                        val recovery = listOf(transcript, previewText).filter { it.isNotBlank() }.joinToString("\n")
+                        if (recovery.length <= 1500) {
+                            problem = "partial"
+                            updateTranscript(recovery)
+                        }
+                    }
+                    previewText = ""
                     voiceState = VoiceInputState.Error
                 }
             }

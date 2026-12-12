@@ -57,15 +57,19 @@ verify_emulator_offline() {
   # This disposable emulator must not remember a Wi-Fi override in airplane mode.
   adb shell settings put global airplane_mode_radios cell,bluetooth,wifi,nfc,wimax
   adb shell settings put global airplane_mode_toggleable_radios bluetooth,nfc
+  # Disable the subscription before airplane mode removes it. Also clear the global default.
+  adb shell svc data disable
+  adb shell settings put global mobile_data 0
   adb shell cmd connectivity airplane-mode enable
   adb shell cmd wifi set-wifi-enabled disabled
+  adb shell settings put global mobile_data 0
   adb shell svc data disable
   for attempt in $(seq 1 30); do
     local wifi airplane data network
     wifi="$(timeout 10 adb shell cmd wifi status | tr -d '\r' | sed -n '1p')"
     airplane="$(adb shell settings get global airplane_mode_on | tr -d '\r')"
     data="$(adb shell settings get global mobile_data | tr -d '\r')"
-    network="$(timeout 10 adb shell dumpsys connectivity | tr -d '\r' | grep -m 1 -F 'Active default network:' || true)"
+    network="$(timeout 10 adb shell dumpsys connectivity | tr -d '\r' | sed -n '/Active default network:/p')"
     printf 'Offline check %s: airplane=%s mobile_data=%s wifi=%s default=%s\n' \
       "$attempt" "$airplane" "$data" "$wifi" "$network" >>quality-reports/offline-state.txt
     if [[ "$airplane" == 1 && "$wifi" == 'Wifi is disabled' &&
@@ -118,7 +122,8 @@ run_tests() {
 }
 
 failed=0
-run_tests core "$app.RoomHistoryTest,$app.VoiceWorkflowInstrumentedTest,$app.UiOfflineSmokeTest,$app.ManualBillExportTest" 7 || failed=1
+run_tests core "$app.RoomHistoryTest,$app.VoiceWorkflowInstrumentedTest,$app.UiOfflineSmokeTest,$app.ManualBillExportTest,$app.SpokenPcmTest" 10 || failed=1
+timeout 15 adb logcat -d -s VoicePCM:I VoiceFixture:I >quality-reports/voice-metrics.txt || failed=1
 run_tests native "$app.NativeSpeechSmokeTest" 2 || failed=1
 if [[ "${APPROVED_FIXTURES:-}" == true ]]; then
   run_tests corpus "$app.OfflineSpeechFixtureTest" 1 || failed=1

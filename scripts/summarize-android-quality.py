@@ -26,9 +26,9 @@ summary = [
     f"JVM unit tests: {unit_status} ({len(unit)} cases, {unit_failed} failed, {unit_skipped} skipped)",
     f"Android lint: {job('LINT_RESULT')}",
     f"Emulator workflow: {job('DEVICE_RESULT')}",
-    f"Emulator localization, storage, voice state and AudioRecord: {result('core')}",
+    f"Emulator localization, storage, voice state, AudioRecord and FLEURS human PCM to UI (general speech): {result('core')}",
     f"Pinned Sherpa native model smoke (silence, initialization/decode only): {result('native')}",
-    f"Reviewed Urdu and Hindi speech corpus: {result('corpus')}",
+    f"Reviewed spoken Urdu and Hindi grocery corpus: {result('corpus')}",
     f"Packaged guide playback: {result('guides') if env.get('GUIDES') == 'true' else 'BLOCKED (recordings absent)'}",
     "Physical ARM64 phone, full mic-to-transcript acoustics and Play acceptance: NOT RUN",
 ]

@@ -65,6 +65,27 @@ class VoiceWorkflowInstrumentedTest {
             }
             await("Preferences not restored") { model.preferencesLoaded && model.settings.language == language }
             main {
+                model.voiceAction(true) { fail("Unexpected permission request") }
+            }
+            await("Home partial missing") { (model.voiceState as? VoiceInputState.Listening)?.provisional != null }
+            main {
+                model.finishVoice()
+                model.finishVoice()
+            }
+            await("Home final missing") { model.transcript == sample }
+            main {
+                assertTrue(model.pending.isEmpty())
+                model.calculateSpeech()
+                val stable = model.pending
+                model.calculateSpeech()
+                assertEquals(stable, model.pending)
+                model.updateTranscript(sample + " ")
+                model.calculateSpeech()
+                assertEquals(2, model.pending.size)
+                model.confirmRows()
+                assertEquals("600.00", model.subtotal.toPlainString())
+                model.undoAddition()
+                model.pending.toList().forEach { model.revise(it, emptyList()) }
                 model.open(Screen.VOICE)
                 model.voiceAction(false) { }
                 assertEquals(VoiceInputState.RequestingPermission, model.voiceState)

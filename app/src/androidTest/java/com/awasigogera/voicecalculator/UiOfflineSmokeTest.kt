@@ -72,6 +72,32 @@ class UiOfflineSmokeTest {
         }
     }
 
+    /** Exercises production init, AudioRecord and Stop on the silent CI guest. */
+    @Test fun silentProductionSessionStopsWithoutSpeechBadge() {
+        assertAirplaneMode()
+        automation.grantRuntimePermission(context.packageName, Manifest.permission.RECORD_AUDIO)
+        ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java)).use {
+            waitFor("Voice Calculator")
+            val field = compose.onNodeWithTag("transcript")
+            val before = field.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.EditableText]
+            compose.onNodeWithTag("speech").assertDoesNotExist()
+            compose.onNodeWithTag("mic").performClick()
+            compose.waitUntil(45000) {
+                compose.onAllNodesWithTag("capturing").fetchSemanticsNodes().isNotEmpty()
+            }
+            SystemClock.sleep(1600)
+            compose.onNodeWithTag("speech").assertDoesNotExist()
+            compose.onNodeWithTag("stop").assertIsEnabled().performClick()
+            compose.waitUntil(20000) {
+                compose.onAllNodes(hasTestTag("mic") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithTag("status").assertExists()
+            compose.onNodeWithTag("speech").assertDoesNotExist()
+            compose.onNodeWithTag("stop").assertIsNotEnabled()
+            assertEquals(before, field.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.EditableText])
+        }
+    }
+
     @Test fun captureOfflinePcm() {
         assertAirplaneMode()
         automation.grantRuntimePermission(context.packageName, Manifest.permission.RECORD_AUDIO)

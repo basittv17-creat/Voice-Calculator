@@ -86,7 +86,7 @@ internal fun BatchReview(model: BillViewModel) {
     val preview = Batch.apply(model.draft, rows).first
     if (rows.isNotEmpty()) {
         Text(lang.text(Label.SUBTOTAL) + " " + settings.amount(subtotal(preview), currency))
-        Button(onClick = model::confirmRows, enabled = preview != model.draft) {
+        Button(onClick = model::confirmRows, enabled = !model.staleCalculation && preview != model.draft) {
             Text(lang.pick("منتخب قطاریں بل میں شامل کریں", "चुनी पंक्तियाँ बिल में जोड़ें"))
         }
     }

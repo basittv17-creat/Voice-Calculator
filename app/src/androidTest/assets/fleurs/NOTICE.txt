@@ -1,0 +1,7 @@
+Google FLEURS, Conneau et al., FLEURS: Few-shot Learning Evaluation of Universal Representations of Speech (2022).
+https://huggingface.co/datasets/google/fleurs
+Creative Commons Attribution 4.0 https://creativecommons.org/licenses/by/4.0/
+Test split, revision 70bb2e84b976b7e960aa89f1c648e09c59f894dd
+ur_pk/test/10095499047464363355.wav and hi_in/test/10027305580492162464.wav
+Converted from WAV to raw little-endian mono 16 kHz signed PCM16 with ffmpeg. No other changes.
+General read speech only. These clips are distributed in the instrumentation package only.

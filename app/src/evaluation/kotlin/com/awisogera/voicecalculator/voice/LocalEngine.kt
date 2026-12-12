@@ -29,7 +29,13 @@ private const val RATE = 16000
 private const val FRAME = RATE / 50
 private const val MAX_FRAMES = 25 * 50
 
-private class LocalEngine(private val context: Context) : SpeechRecognitionEngine {
+internal interface PcmSource {
+    suspend fun read(samples: ShortArray, offset: Int, size: Int): Int
+    fun fallback(): Boolean
+    fun close()
+}
+
+internal class LocalEngine(private val context: Context, private val sourceFactory: (() -> PcmSource)? = null) : SpeechRecognitionEngine {
     override val activity = MutableStateFlow(false)
     @Volatile override var compareLanguages = false
     private val assets = context.assets
@@ -40,7 +46,7 @@ private class LocalEngine(private val context: Context) : SpeechRecognitionEngin
     private val folders = mapOf(Language.URDU to "models/ur", Language.HINDI to "models/hi")
     private val supported = folders.filterValues { dir ->
         val names = runCatching { assets.list(dir)?.toSet() }.getOrNull().orEmpty()
-        "arm64-v8a" in Build.SUPPORTED_ABIS && android.os.Process.is64Bit() &&
+        Build.SUPPORTED_64_BIT_ABIS.any { it == "arm64-v8a" || it == "x86_64" } && android.os.Process.is64Bit() &&
             names.containsAll(listOf("preprocess.onnx", "encode.onnx", "uncached_decode.onnx",
                 "cached_decode.onnx", "tokens.txt"))
     }
@@ -162,28 +168,8 @@ private class LocalEngine(private val context: Context) : SpeechRecognitionEngin
         onStarted: suspend () -> Unit,
         onVoicedFrame: (ShortArray, Int) -> Unit
     ): FloatArray {
-        val channel = AudioFormat.CHANNEL_IN_MONO
-        val encoding = AudioFormat.ENCODING_PCM_16BIT
-        val minimum = AudioRecord.getMinBufferSize(RATE, channel, encoding)
-        require(minimum > 0)
         val samples = ShortArray(FRAME * MAX_FRAMES)
-        if (context.getSystemService(android.media.AudioManager::class.java)?.isMicrophoneMute == true) error("muted")
-        fun start(source: Int): AudioRecord {
-            val rec = AudioRecord(source, RATE, channel, encoding, maxOf(minimum, FRAME * 32))
-            try {
-                check(rec.state == AudioRecord.STATE_INITIALIZED)
-                rec.startRecording()
-                check(rec.recordingState == AudioRecord.RECORDSTATE_RECORDING)
-                return rec
-            } catch (e: Exception) {
-                rec.release()
-                throw e
-            }
-        }
-        currentCoroutineContext().ensureActive()
-        var recorder = try { start(MediaRecorder.AudioSource.VOICE_RECOGNITION) }
-            catch (e: SecurityException) { throw e }
-            catch (_: Exception) { start(MediaRecorder.AudioSource.MIC) }
+        val source = sourceFactory?.invoke() ?: microphone()
         val gate = ActivityGate()
         var offset = 0
         var speechFrames = 0
@@ -195,12 +181,10 @@ private class LocalEngine(private val context: Context) : SpeechRecognitionEngin
                 while (offset < samples.size) {
                     ensureActive()
                     if (finishRequested) break
-                    val count = recorder.read(samples, offset, FRAME - offset % FRAME, AudioRecord.READ_NON_BLOCKING)
+                    val count = source.read(samples, offset, FRAME - offset % FRAME)
                     val stalled = android.os.SystemClock.elapsedRealtime()-since > 1600 && offset == 0
                     if ((count < 0 && offset == 0 || stalled || offset == RATE && gate.peak == 0) &&
-                        recorder.audioSource != MediaRecorder.AudioSource.MIC) {
-                        recorder.release()
-                        recorder = start(MediaRecorder.AudioSource.MIC)
+                        source.fallback()) {
                         offset = 0
                         since = android.os.SystemClock.elapsedRealtime()
                         continue
@@ -234,11 +218,57 @@ private class LocalEngine(private val context: Context) : SpeechRecognitionEngin
         } finally {
             activity.value = false
             android.util.Log.i("VoicePCM", "frames=${offset/FRAME} voiced=$speechFrames peak=${gate.peak} rms=${gate.rms.toInt()} floor=${gate.floor.toInt()}")
+            try { source.close() } finally { samples.fill(0) }
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private suspend fun microphone(): PcmSource {
+        val permission = androidx.core.content.PermissionChecker.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO)
+        if (permission != androidx.core.content.PermissionChecker.PERMISSION_GRANTED) error("muted")
+        val channel = AudioFormat.CHANNEL_IN_MONO
+        val encoding = AudioFormat.ENCODING_PCM_16BIT
+        val minimum = AudioRecord.getMinBufferSize(RATE, channel, encoding)
+        require(minimum > 0)
+        if (context.getSystemService(android.media.AudioManager::class.java)?.isMicrophoneMute == true) error("muted")
+        fun start(source: Int): AudioRecord {
+            val rec = AudioRecord(source, RATE, channel, encoding, maxOf(minimum, FRAME * 32))
             try {
-                if (recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING) recorder.stop()
-            } finally {
-                recorder.release()
-                samples.fill(0)
+                check(rec.state == AudioRecord.STATE_INITIALIZED)
+                rec.startRecording()
+                check(rec.recordingState == AudioRecord.RECORDSTATE_RECORDING)
+                return rec
+            } catch (e: Exception) {
+                rec.release()
+                throw e
+            }
+        }
+        currentCoroutineContext().ensureActive()
+        var recorder = try { start(MediaRecorder.AudioSource.VOICE_RECOGNITION) }
+            catch (e: SecurityException) { throw e }
+            catch (_: Exception) { start(MediaRecorder.AudioSource.MIC) }
+        return object : PcmSource {
+            private var closed = false
+            override suspend fun read(samples: ShortArray, offset: Int, size: Int): Int {
+                if (Build.VERSION.SDK_INT >= 29 && recorder.activeRecordingConfiguration?.isClientSilenced == true)
+                    error("muted")
+                return recorder.read(samples, offset, size, AudioRecord.READ_NON_BLOCKING)
+            }
+
+            override fun fallback(): Boolean {
+                if (recorder.audioSource == MediaRecorder.AudioSource.MIC) return false
+                close()
+                recorder = start(MediaRecorder.AudioSource.MIC)
+                closed = false
+                return true
+            }
+
+            override fun close() {
+                if (closed) return
+                closed = true
+                try {
+                    if (recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING) recorder.stop()
+                } finally { recorder.release() }
             }
         }
     }

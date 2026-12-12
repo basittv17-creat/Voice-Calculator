@@ -58,11 +58,11 @@ internal fun VoiceControls(m: BillViewModel, mic: () -> Unit) {
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Row(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedButton(m::finishVoice, Modifier.weight(1f), enabled = state is VoiceInputState.Listening ||
+            OutlinedButton(m::finishVoice, Modifier.testTag("stop").weight(1f), enabled = state is VoiceInputState.Listening ||
                 state == VoiceInputState.Preparing, contentPadding = PaddingValues(5.dp)) {
                 Text(l.pick("روکیں","रोकें"))
             }
-            FilledIconButton(mic, Modifier.size(76.dp).semantics { contentDescription = l.text(Label.MIC_ACTION) },
+            FilledIconButton(mic, Modifier.testTag("mic").size(76.dp).semantics { contentDescription = l.text(Label.MIC_ACTION) },
                 enabled = ready, colors = IconButtonDefaults.filledIconButtonColors(containerColor = sea, contentColor = Color.White)) {
                 MicrophoneIcon(Modifier.size(36.dp))
             }
@@ -80,7 +80,7 @@ internal fun TranscriptSheet(m: BillViewModel) {
     val l = settings.language
     val state = m.voiceState
     val signal by m.speech.activity.collectAsState()
-    val partial = (state as? VoiceInputState.Listening)?.provisional
+    val partial = m.previewText.takeIf { state.locked && it.isNotBlank() }
     val badge = state is VoiceInputState.Listening && signal
     Column(Modifier.fillMaxSize().background(Color.White).verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -96,6 +96,7 @@ internal fun TranscriptSheet(m: BillViewModel) {
             state is VoiceInputState.Listening -> l.pick("بولیں، پھر روکیں","बोलें, फिर रोकें")
             state == VoiceInputState.PermissionDenied -> l.pick("سیٹنگز میں مائیک کی اجازت دیں","सेटिंग में माइक की अनुमति दें")
             state == VoiceInputState.Error || state == VoiceInputState.ModelUnavailable -> when (m.problem) {
+                "partial" -> l.pick("آخری نتیجہ نہیں ملا۔ عارضی الفاظ درست کریں","अंतिम परिणाम नहीं मिला। अस्थायी शब्द सुधारें")
                 "quiet" -> l.pick("آواز واضح نہیں۔ قریب سے بولیں","आवाज़ साफ़ नहीं। पास से बोलें")
                 "muted" -> l.pick("مائیک خاموش ہے۔ مائیک کی رسائی چیک کریں","माइक मौन है। माइक एक्सेस देखें")
                 "frames","Audio input stalled" -> l.pick("آڈیو نہیں ملی۔ دوسری ریکارڈنگ بند کریں","ऑडियो नहीं मिला। दूसरी रिकॉर्डिंग बंद करें")
@@ -106,10 +107,11 @@ internal fun TranscriptSheet(m: BillViewModel) {
             }
             else -> ""
         }
-        if (status.isNotEmpty()) Text(status, Modifier.align(Alignment.CenterHorizontally)
+        if (state is VoiceInputState.Listening) Spacer(Modifier.size(1.dp).testTag("capturing"))
+        if (status.isNotEmpty()) Text(status, Modifier.testTag(if (badge) "speech" else "status").align(Alignment.CenterHorizontally)
             .background(if (badge) foam else Color.White, MaterialTheme.shapes.medium).padding(6.dp), color = sea)
         if (partial != null) Text(l.pick("آخری حصہ عارضی ہے۔ روک کر درست کریں","अंतिम भाग अस्थायी है। रोककर सुधारें"))
-        if (!state.locked && m.pending.isNotEmpty()) {
+        if (!state.locked && !m.staleCalculation && m.pending.isNotEmpty()) {
             val currency = m.draft.currency
             val items = m.pending.mapNotNull { it.item(currency) }
             @Composable fun line(a: String,b: String,c: String, bg: Color, ink: Color = Color.Black) {
@@ -129,7 +131,7 @@ internal fun TranscriptSheet(m: BillViewModel) {
                         else -> it.unitLabel(l)
                     } }.map { (unit, group) ->
                         settings.number(group.sumOf { if (it.unit == UnitType.G || it.unit == UnitType.ML)
-                            it.quantity.movePointLeft(3) else it.quantity })+" "+unit
+                            it.quantity.movePointLeft(3) else it.quantity }, true)+" "+unit
                     }
                     line(l.pick("کل","कुल"),sums.joinToString(),settings.amount(items.sumOf { it.lineTotal(currency) },currency),foam)
                 } else ErrorText(l.text(Label.REVIEW_WARNING))

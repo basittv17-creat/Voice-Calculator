@@ -152,6 +152,7 @@ private fun BillEditor(model: BillViewModel) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         model.draftNumber?.let { number -> item { Text(number) } }
+        item { Suggestions(model) }
         billItemsTable(draft, settings, editable = true, edit = { model.editItem(it) },
             duplicate = model::duplicateItem, remove = { remove = it })
         item {

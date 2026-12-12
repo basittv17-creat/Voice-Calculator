@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.awasigogera.voicecalculator.ui
 
 import androidx.compose.foundation.layout.*
@@ -14,7 +16,7 @@ import com.awasigogera.voicecalculator.domain.Language
 
 /** Versioned, local first-use guide. No speech permission or network required. */
 @Composable
-internal fun VoiceGuide(language: Language, requested: Boolean, onPractice: () -> Unit, onDismiss: () -> Unit) {
+internal fun VoiceGuide(language: Language, select: (Language) -> Unit, requested: Boolean, onPractice: () -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("voice-guide", 0) }
     var firstUse by rememberSaveable { mutableStateOf(!prefs.getBoolean("guide-v1-seen", false)) }
@@ -42,6 +44,11 @@ internal fun VoiceGuide(language: Language, requested: Boolean, onPractice: () -
         text = {
             Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Actions {
+                    Language.entries.forEach { option ->
+                        FilterChip(option == language, { select(option) }, { Text(option.pick("اردو", "हिन्दी")) })
+                    }
+                }
                 Actions {
                     OutlinedButton(enabled = audioState == GuideAudioState.READY || audioState == GuideAudioState.PLAYING,
                         onClick = { narrator?.play() }) {

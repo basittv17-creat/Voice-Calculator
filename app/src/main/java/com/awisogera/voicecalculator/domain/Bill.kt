@@ -1,3 +1,5 @@
+@file:kotlinx.serialization.UseSerializers(DecimalSerializer::class)
+
 package com.awasigogera.voicecalculator.domain
 
 import java.math.BigDecimal
@@ -20,6 +22,7 @@ enum class UnitType(val urdu: String, val hindi: String, val symbol: String) {
     fun label(language: Language) = if (language == Language.URDU) urdu else hindi
 }
 
+@kotlinx.serialization.Serializable
 data class Settings(
     val language: Language = Language.URDU,
     val currency: Currency = Currency.PKR,
@@ -30,6 +33,7 @@ data class Settings(
 
 enum class SpeechModelStatus { UNAVAILABLE, EVALUATION }
 
+@kotlinx.serialization.Serializable
 data class Item(
     val id: String = UUID.randomUUID().toString(),
     val name: String,
@@ -38,9 +42,11 @@ data class Item(
     val customUnit: String = "",
     val mode: PriceMode,
     val price: BigDecimal,
-    val originalPhrase: String? = null
+    val originalPhrase: String? = null,
+    val rateUnit: UnitType = unit
 ) {
     init {
+        require(unit.compatible(rateUnit))
         require(name.isNotBlank() && name.length <= 100)
         require(quantity.signum() > 0 && decimal(quantity.toPlainString(), 6) != null)
         require(price.signum() >= 0 && decimal(price.toPlainString(), 2) != null)
@@ -48,12 +54,13 @@ data class Item(
     }
 
     fun lineTotal(currency: Currency) = money(
-        if (mode == PriceMode.PER_UNIT) quantity.multiply(price) else price, currency
+        if (mode == PriceMode.PER_UNIT) quantity.movePointRight(unit.power() - rateUnit.power()).multiply(price) else price, currency
     )
 
     fun unitLabel(language: Language) = if (unit == UnitType.OTHER) customUnit else unit.label(language)
 }
 
+@kotlinx.serialization.Serializable
 data class Draft(
     val savedId: String? = null,
     val expectedRevision: Long? = null,
@@ -62,12 +69,16 @@ data class Draft(
     val discount: String = "",
     val received: String = "",
     val customer: String = "",
-    val notes: String = ""
+    val notes: String = "",
+    val shop: String = "",
+    val percent: Boolean = false
 )
 
+@kotlinx.serialization.Serializable
 data class Totals(val subtotal: BigDecimal, val discount: BigDecimal, val grandTotal: BigDecimal,
                   val received: BigDecimal, val balance: BigDecimal, val direction: BalanceDirection)
 
+@kotlinx.serialization.Serializable
 data class Bill(
     val id: String,
     val number: String,
@@ -90,7 +101,9 @@ fun subtotal(draft: Draft): BigDecimal =
 
 fun totals(draft: Draft): Totals {
     val subtotal = subtotal(draft)
-    val discount = readMoney(draft.discount, draft.currency, BillProblem.DISCOUNT_FORMAT)
+    val input = readMoney(draft.discount, draft.currency, BillProblem.DISCOUNT_FORMAT)
+    if (draft.percent && input > BigDecimal("100")) throw InvalidBill(BillProblem.DISCOUNT_TOO_LARGE)
+    val discount = if (draft.percent) money(subtotal.multiply(input).movePointLeft(2), draft.currency) else input
     val received = readMoney(draft.received, draft.currency, BillProblem.PAYMENT_FORMAT)
     if (discount > subtotal) throw InvalidBill(BillProblem.DISCOUNT_TOO_LARGE)
     val grandTotal = subtotal - discount
@@ -126,3 +139,9 @@ fun decimal(input: String, maxScale: Int): BigDecimal? {
 fun quantitySummaries(items: List<Item>): Map<Pair<UnitType, String>, BigDecimal> =
     items.groupingBy { it.unit to it.customUnit.lowercase(Locale.ROOT) }
         .fold(BigDecimal.ZERO) { sum, item -> sum + item.quantity }
+
+fun UnitType.compatible(other: UnitType) = this == other ||
+    setOf(this, other) == setOf(UnitType.G, UnitType.KG) ||
+    setOf(this, other) == setOf(UnitType.ML, UnitType.L)
+
+private fun UnitType.power() = if (this == UnitType.KG || this == UnitType.L) 3 else 0

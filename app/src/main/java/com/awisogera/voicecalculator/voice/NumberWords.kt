@@ -35,12 +35,15 @@ internal object NumberWords {
         for (words in listOf(urdu.flatMap { it.split('|') }, hindi.flatMap { it.split('|') }, english.split(' '))) {
             words.forEachIndexed { index, word -> put(word, index) }
         }
+        "sifar aik do teen chaar paanch chhay saat aath nau das".split(' ').forEachIndexed { n, word -> put(word, n) }
+        putAll(mapOf("ek" to 1, "dou" to 2, "char" to 4, "panch" to 5, "bees" to 20,
+            "tees" to 30, "pachas" to 50, "saath" to 60, "nabbe" to 90))
         putAll(mapOf("पांच" to 5, "छः" to 6, "पन्द्रह" to 15, "چھے" to 6, "آٹھارہ" to 18))
     }
     private val tens = listOf("twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety")
         .mapIndexed { index, word -> word to (index + 2) * 10 }.toMap()
     private val scales = mapOf(
-        "سو" to 100L, "सौ" to 100L, "hundred" to 100L,
+        "sau" to 100L, "so" to 100L, "hazaar" to 1000L, "سو" to 100L, "सौ" to 100L, "hundred" to 100L,
         "ہزار" to 1_000L, "हज़ार" to 1_000L, "हजार" to 1_000L, "thousand" to 1_000L,
         "لاکھ" to 100_000L, "लाख" to 100_000L, "lakh" to 100_000L,
         "million" to 1_000_000L, "کروڑ" to 10_000_000L, "करोड़" to 10_000_000L, "crore" to 10_000_000L

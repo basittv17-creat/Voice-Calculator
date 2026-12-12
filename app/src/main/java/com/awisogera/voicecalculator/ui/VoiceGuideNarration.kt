@@ -9,6 +9,7 @@ import android.speech.tts.UtteranceProgressListener
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.awasigogera.voicecalculator.domain.Language
+import java.io.File
 import java.util.Locale
 import java.util.UUID
 
@@ -32,6 +33,8 @@ internal class VoiceGuideNarration(
     private val appContext = context.applicationContext
     private var recording: MediaPlayer? = null
     private var engine: TextToSpeech? = null
+    private val savedGuide = File(appContext.noBackupFilesDir, "fixed-v1-${language.tag}.wav")
+    private var synthesis: Pair<String, File>? = null
     private var disposed = false
     private var ready = false
     private var pendingAuto = autoPlay
@@ -60,8 +63,10 @@ internal class VoiceGuideNarration(
     private fun openBundledRecording(): Boolean {
         val name = if (language == Language.URDU) "guide_ur_pk" else "guide_hi_in"
         val resource = appContext.resources.getIdentifier(name, "raw", appContext.packageName)
-        if (resource == 0) return false
-        val player = runCatching { MediaPlayer.create(appContext, resource) }.getOrNull() ?: return false
+        val bundled = if (resource == 0) null else runCatching {
+            MediaPlayer.create(appContext, resource)
+        }.getOrNull()
+        val player = bundled ?: cachedPlayer() ?: return false
         recording = player
         player.setOnCompletionListener { completed ->
             if (!disposed && recording === completed && utterance != null) {
@@ -79,6 +84,39 @@ internal class VoiceGuideNarration(
         onState(GuideAudioState.READY)
         maybeAutoPlay()
         return true
+    }
+
+    private fun cachedPlayer(): MediaPlayer? {
+        if (!savedGuide.isFile) return null
+        val player = MediaPlayer()
+        return try {
+            player.setDataSource(savedGuide.absolutePath)
+            player.prepare()
+            check(player.duration > 0)
+            player
+        } catch (_: Exception) {
+            player.release()
+            savedGuide.delete()
+            null
+        }
+    }
+
+    // Cache only the fixed lesson. A failed or interrupted synthesis never replaces a usable file.
+    private fun cacheLesson(tts: TextToSpeech) {
+        if (disposed || synthesis != null || savedGuide.exists() ||
+            !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
+        val id = UUID.randomUUID().toString()
+        val file = File(appContext.noBackupFilesDir, "lesson-$id.tmp")
+        synthesis = id to file
+        val result = runCatching {
+            tts.synthesizeToFile(guideNarration(language), android.os.Bundle(), file, id)
+        }.getOrNull()
+        if (result != TextToSpeech.SUCCESS) discardSynthesis()
+    }
+
+    private fun discardSynthesis() {
+        synthesis?.second?.delete()
+        synthesis = null
     }
 
     private fun useLocalTtsAfterRecordingFailure() {
@@ -164,6 +202,7 @@ internal class VoiceGuideNarration(
             return
         }
         val tts = engine ?: return
+        discardSynthesis()
         utterance = id
         onState(GuideAudioState.PLAYING)
         try {
@@ -177,10 +216,18 @@ internal class VoiceGuideNarration(
 
     private fun finished(id: String?, failed: Boolean) {
         main.post {
+            val pending = synthesis
+            if (pending != null && pending.first == id) {
+                val file = pending.second
+                if (!failed && !disposed && file.length() in 45L..8_388_608L) file.renameTo(savedGuide)
+                discardSynthesis()
+                return@post
+            }
             if (!disposed && id != null && utterance == id) {
                 utterance = null
                 onState(if (failed) GuideAudioState.UNAVAILABLE else GuideAudioState.READY)
                 if (failed) ready = false
+                else if (recording == null) engine?.let(::cacheLesson)
             }
         }
     }
@@ -190,6 +237,7 @@ internal class VoiceGuideNarration(
         val wasPlaying = utterance != null
         utterance = null
         runCatching { engine?.stop() }
+        discardSynthesis()
         recording?.let { player ->
             runCatching { if (player.isPlaying) player.pause(); player.seekTo(0) }
         }
@@ -206,6 +254,7 @@ internal class VoiceGuideNarration(
         recording = null
         runCatching { player?.release() }
         runCatching { engine?.stop() }
+        discardSynthesis()
         runCatching { engine?.shutdown() }
         engine = null
     }

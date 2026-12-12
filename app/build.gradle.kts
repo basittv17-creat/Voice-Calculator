@@ -1,6 +1,7 @@
 import java.security.MessageDigest
 
 plugins {
+    id("org.jetbrains.kotlin.plugin.serialization")
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.devtools.ksp")
@@ -10,6 +11,9 @@ plugins {
 // Opt-in, offline evaluation only. Local assets never enter the normal app.
 val evaluateSpeech = providers.gradleProperty("evaluateSpeech").orNull == "true"
 val speechRoot = file("local-speech")
+val speechLanguages = providers.gradleProperty("speechLanguages").orElse("ur,hi").get()
+    .split(",").map { it.trim() }.toSet()
+require(speechLanguages.isNotEmpty() && speechLanguages.all { it in setOf("ur", "hi") })
 val runtime = speechRoot.resolve("sherpa-onnx-2.0.1.aar")
 
 fun verifySpeechFile(input: File, expected: String) {
@@ -30,14 +34,14 @@ fun verifySpeechFile(input: File, expected: String) {
 if (evaluateSpeech) {
     verifySpeechFile(runtime, "a8d09d1d32f3eb8520482c6d3d43fae674681c5b050385967c70a3c2c9bf0ee7")
     val assets = speechRoot.resolve("assets")
-    val listed = file("speech-files.sha256").readLines().map { line ->
+    val listed = file("speech-files.sha256").readLines().filter { it.substringAfter("models/").substringBefore("/") in speechLanguages }.map { line ->
         val (hash, size, relative) = line.split("  ")
         val input = assets.resolve(relative)
         check(input.isFile && input.length() == size.toLong()) { "Missing or incomplete $relative" }
         verifySpeechFile(input, hash)
         input
     }
-    check(listed.size == 10 && assets.walkTopDown().filter { it.isFile }.toSet() == listed.toSet())
+    check(listed.size == speechLanguages.size * 5 && assets.walkTopDown().filter { it.isFile }.toSet() == listed.toSet())
 }
 
 android {
@@ -77,6 +81,7 @@ room {
 }
 
 dependencies {
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1")
     if (evaluateSpeech) implementation(files(runtime))
     implementation(platform("androidx.compose:compose-bom:2025.10.01"))
     implementation("androidx.compose.material3:material3")

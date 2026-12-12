@@ -9,7 +9,7 @@ import com.awasigogera.voicecalculator.voice.localEngine
 
 class VoiceCalculatorApp : Application() {
     val bills by lazy {
-        BillingRepository(Room.databaseBuilder(this, BillingDatabase::class.java, "bills.db").build())
+        BillingRepository(Room.databaseBuilder(this, BillingDatabase::class.java, "bills.db").addMigrations(com.awasigogera.voicecalculator.data.MIGRATION_1_2).build())
     }
     val speech by lazy { SpeechRecognitionRepository(localEngine(assets)) }
 }

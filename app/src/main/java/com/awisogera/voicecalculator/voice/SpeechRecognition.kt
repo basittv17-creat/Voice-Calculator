@@ -19,7 +19,7 @@ sealed interface VoiceInputState {
 
 interface SpeechRecognitionEngine {
     fun isReady(language: Language): Boolean
-    /** A future local engine must release its microphone on coroutine cancellation. */
+    fun finish() = Unit
     suspend fun transcribe(language: Language, onProcessing: () -> Unit): TranscriptionResult
 }
 
@@ -30,6 +30,8 @@ object UnavailableSpeechEngine : SpeechRecognitionEngine {
 }
 
 class SpeechRecognitionRepository(private val engine: SpeechRecognitionEngine) {
+    fun finish() = engine.finish()
+
     fun status(language: Language): SpeechModelStatus =
         if (isReady(language)) SpeechModelStatus.EVALUATION else SpeechModelStatus.UNAVAILABLE
 

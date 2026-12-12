@@ -13,6 +13,10 @@ import com.awasigogera.voicecalculator.export.BillDocument
 import com.awasigogera.voicecalculator.export.ExportFormat
 import com.awasigogera.voicecalculator.voice.*
 import kotlinx.coroutines.CancellationException
+import com.awasigogera.voicecalculator.data.Workspace
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collect
@@ -22,11 +26,13 @@ import java.util.UUID
 enum class Screen { HOME, BILL_EDIT, ITEM, CHECKOUT, HISTORY, SAVED, SETTINGS, VOICE }
 enum class Notice { SAVED, DELETED, EXPORTED, IO_ERROR, CONFLICT }
 
-data class ItemEditor(val item: Item? = null, val candidate: Candidate? = null, val rowIndex: Int? = null, val sourceText: String? = null)
+data class ItemEditor(val item: Item? = null, val candidate: Candidate? = null)
 data class PendingExport(val document: BillDocument, val format: ExportFormat)
 
 class BillViewModel(private val repository: BillingRepository, val speech: SpeechRecognitionRepository) : ViewModel() {
     var settings by mutableStateOf(Settings())
+        private set
+    var recoveryFailed by mutableStateOf(false)
         private set
     var preferencesLoaded by mutableStateOf(false)
         private set
@@ -46,6 +52,12 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
         private set
     var voiceState by mutableStateOf<VoiceInputState>(VoiceInputState.Idle)
         private set
+    var pending by mutableStateOf<List<ReviewRow>>(emptyList())
+        private set
+    private var editingRow: String? = null
+    private var undo by mutableStateOf<Pair<Draft, List<ReviewRow>>?>(null)
+    val canUndo get() = undo != null
+    private var generation = 0
     var transcript by mutableStateOf("")
         private set
     var practicing by mutableStateOf(false)
@@ -53,7 +65,7 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
     var practiceTranscript by mutableStateOf("")
         private set
     val activeTranscript get() = if (practicing) practiceTranscript else transcript
-    private var voiceGeneration = 0L
+
     var busy by mutableStateOf(false)
         private set
     var exportBusy by mutableStateOf(false)
@@ -64,7 +76,33 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
     private var savedParent = Screen.HISTORY
     private var checkoutParent = Screen.HOME
     private var lastSavedDraft: Draft? = null
-    private var draftStartedAt = System.currentTimeMillis()
+    private var draftStartedAt by mutableStateOf(System.currentTimeMillis())
+    var favorites by mutableStateOf<List<Item>>(emptyList())
+        private set
+    var shop by mutableStateOf("")
+        private set
+    private val storage = Mutex()
+    var importPreview by mutableStateOf<com.awasigogera.voicecalculator.data.HistoryBackup?>(null)
+        private set
+    suspend fun backupHistory() = repository.backup()
+    fun previewBackup(backup: com.awasigogera.voicecalculator.data.HistoryBackup?) { importPreview = backup }
+    fun restoreHistory(replace: Boolean) = write {
+        val preview = importPreview ?: return@write
+        if (draft.savedId != null) throw IllegalStateException("Finish editing the saved bill first")
+        repository.restore(preview, replace)
+        importPreview = null
+        selected = null
+        screen = Screen.HISTORY
+    }
+    private fun workspace() = Workspace(draft, pending, transcript, draftStartedAt, favorites, shop)
+    fun updateShop(name: String) {
+        shop = name
+        if (draft.savedId == null) draft = draft.copy(shop = name)
+    }
+    fun favorite(item: Item) {
+        favorites = if (favorites.any { it.name == item.name }) favorites.filterNot { it.name == item.name }
+            else favorites + item
+    }
 
     val calculation by derivedStateOf { runCatching { totals(draft) } }
     val subtotal by derivedStateOf { com.awasigogera.voicecalculator.domain.subtotal(draft) }
@@ -90,6 +128,27 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
             }
         }
         viewModelScope.launch {
+            try {
+                repository.recover()?.let {
+                    draft = it.draft
+                    pending = it.pending
+                    transcript = it.input
+                    draftStartedAt = it.started
+                    favorites = it.favorites
+                    shop = it.shop
+                }
+            } catch (_: Exception) {
+                notice = Notice.IO_ERROR
+                recoveryFailed = true
+                return@launch
+            }
+            viewModelScope.launch {
+                snapshotFlow { workspace() }.collect {
+                    try { storage.withLock { repository.checkpoint(workspace()) } }
+                    catch (_: java.io.IOException) { notice = Notice.IO_ERROR }
+                    catch (_: android.database.SQLException) { notice = Notice.IO_ERROR }
+                }
+            }
             repository.settings.catch {
                 notice = Notice.IO_ERROR
                 preferencesLoaded = true
@@ -142,6 +201,7 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
     }
 
     fun editBill(bill: Bill) {
+        undo = null
         lastSavedDraft = bill.draft
         draft = bill.draft
         draftStartedAt = bill.createdAt
@@ -150,6 +210,7 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
 
     fun duplicateBill(bill: Bill) {
         lastSavedDraft = null
+        undo = null
         draft = bill.draft.copy(savedId = null, expectedRevision = null,
             items = bill.draft.items.map { it.copy(id = UUID.randomUUID().toString()) })
         draftStartedAt = System.currentTimeMillis()
@@ -163,59 +224,74 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
 
     private fun resetDraft() {
         lastSavedDraft = null
-        draft = Draft(currency = settings.currency)
+        draft = Draft(currency = settings.currency, shop = shop)
         draftStartedAt = System.currentTimeMillis()
-        updateTranscript("")
+        undo = null
     }
 
     fun updateDraft(value: Draft) {
-        if (!busy) draft = value
+        if (!busy) {
+            undo = null
+            draft = value
+        }
     }
 
-    fun editItem(item: Item? = null, candidate: Candidate? = null, rowIndex: Int? = null) {
+    fun editItem(item: Item? = null, candidate: Candidate? = null) {
         if (practicing) return
+        editingRow = null
         editorParent = screen
-        editor = ItemEditor(item, candidate, rowIndex, if (candidate != null) transcript else null)
+        editor = ItemEditor(item, candidate)
         open(Screen.ITEM)
     }
 
+    fun reviewRow(row: ReviewRow) {
+        editItem(row.correction, row.candidate.copy(mode = row.candidate.mode ?: row.choice))
+        editingRow = row.id
+    }
+
+    fun revise(row: ReviewRow, replacements: List<ReviewRow>, count: Int = 1) {
+        val index = pending.indexOfFirst { it.id == row.id }
+        if (index < 0 || index + count > pending.size) return
+        undo = null
+        pending = pending.take(index) + replacements + pending.drop(index + count)
+    }
+
+    fun chooseAll(mode: PriceMode) {
+        undo = null
+        pending = pending.map { it.decide(mode) }
+    }
+
+    fun confirmRows() {
+        val (next, remaining) = Batch.apply(draft, pending)
+        if (next == draft) return
+        undo = draft to pending
+        draft = next
+        pending = remaining
+    }
+
+    fun undoAddition() {
+        val before = undo ?: return
+        draft = before.first
+        pending = before.second
+        undo = null
+    }
+
     fun applyItem(item: Item) {
-        if (screen != Screen.ITEM || busy || practicing) return
-        val pending = editor.candidate
-        val index = editor.rowIndex
-        val rows = if (pending != null) BatchReview.rows(transcript) else emptyList()
-        if (pending != null && (editor.sourceText != transcript || index == null || rows.getOrNull(index)?.candidate != pending)) return
+        if (busy || practicing || screen != Screen.ITEM) return
+        val id = editingRow
+        if (id != null) {
+            val row = pending.firstOrNull { it.id == id } ?: return
+            revise(row, listOf(row.copy(correction = item.copy(id = id, originalPhrase = row.raw), selected = true)))
+            open(Screen.VOICE)
+            return
+        }
+        val before = draft
+
         updateDraft(draft.copy(items = if (draft.items.any { it.id == item.id }) {
             draft.items.map { if (it.id == item.id) item else it }
         } else draft.items + item))
-        val phrase = editor.candidate?.phrase
-        if (phrase != null) {
-            val row = rows[requireNotNull(index)]
-            updateTranscript(transcript.removeRange(row.start, row.end).trim())
-            cancelVoice()
-        }
-        open(when {
-            phrase == null -> editorParent
-            transcript.isNotBlank() -> Screen.VOICE
-            else -> Screen.HOME
-        })
-    }
-
-    /** Revalidate the exact snapshot at confirmation; repeated taps cannot reapply consumed ranges. */
-    fun applyVoiceBatch(snapshot: String, selected: Map<Int, PriceMode>): Boolean {
-        if (busy || practicing || screen != Screen.VOICE || transcript != snapshot ||
-            voiceState == VoiceInputState.Listening || voiceState == VoiceInputState.Processing ||
-            voiceState == VoiceInputState.RequestingPermission || selected.isEmpty()) return false
-        val rows = BatchReview.rows(snapshot)
-        val items = selected.toSortedMap().map { (index, choice) ->
-            val row = rows.getOrNull(index) ?: return false
-            BatchReview.item(row.candidate, choice, draft.currency, UUID.randomUUID().toString()) ?: return false
-        }
-        val remaining = BatchReview.remaining(snapshot, rows, selected.keys)
-        updateDraft(draft.copy(items = draft.items + items))
-        updateTranscript(remaining)
-        cancelVoice()
-        return true
+        if (before.items.size < draft.items.size) undo = before to pending
+        open(editorParent)
     }
 
     fun removeItem(item: Item) = updateDraft(draft.copy(items = draft.items.filterNot { it.id == item.id }))
@@ -231,12 +307,16 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
     }
 
     private suspend fun saveSnapshot(snapshot: Draft) {
-        val bill = repository.save(snapshot)
-        selected = bill
-        savedParent = Screen.HISTORY
-        resetDraft()
-        screen = Screen.SAVED
-        notice = Notice.SAVED
+        storage.withLock {
+            val after = workspace().copy(draft = Draft(currency = settings.currency, shop = shop),
+                started = System.currentTimeMillis())
+            val bill = repository.save(snapshot, after)
+            selected = bill
+            savedParent = Screen.HISTORY
+            resetDraft()
+            screen = Screen.SAVED
+            notice = Notice.SAVED
+        }
     }
 
     fun delete(bill: Bill) = write {
@@ -304,10 +384,38 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
         if (practicing) practiceTranscript = value.take(1500) else updateTranscript(value)
     }
 
-    fun reviewText(): List<Candidate> = BatchReview.rows(activeTranscript).map { it.candidate }
+    fun acceptSpeech(result: TranscriptionResult, text: String, replace: Boolean) {
+        val current = when (val state = voiceState) {
+            is VoiceInputState.Recognized -> state.result
+            is VoiceInputState.NeedsCorrection -> state.result
+            else -> return
+        }
+        if (current !== result || (text != result.text && text != result.alternativeText)) return
+        val combined = if (replace || activeTranscript.isBlank()) text else activeTranscript + "\n" + text
+        if (combined.length > 1500) {
+            notice = Notice.IO_ERROR
+            return
+        }
+        updateActiveTranscript(combined)
+        cancelVoice()
+    }
+
+    fun reviewText() {
+        if (practicing) return
+        if (transcript.isBlank()) return
+        appendSession(transcript)
+        updateTranscript("")
+    }
+
+    private fun appendSession(text: String) {
+        undo = null
+        pending = pending + Batch.parse(text)
+    }
+
+    fun finishVoice() = speech.finish()
 
     fun cancelVoice() {
-        voiceGeneration++
+        generation++
         voiceJob?.cancel()
         voiceJob = null
         voiceState = VoiceInputState.Idle
@@ -323,28 +431,22 @@ class BillViewModel(private val repository: BillingRepository, val speech: Speec
             voiceState = VoiceInputState.ModelUnavailable
             return
         }
-        val generation = ++voiceGeneration
         val practice = practicing
-        val previous = activeTranscript
         voiceState = VoiceInputState.Listening
+        val request = ++generation
         voiceJob = viewModelScope.launch {
             try {
-                val result = speech.transcribe(language) {
-                    if (generation == voiceGeneration) voiceState = VoiceInputState.Processing
-                }
-                if (generation != voiceGeneration || screen != Screen.VOICE || practicing != practice) return@launch
+                val result = speech.transcribe(language) { if (request == generation) voiceState = VoiceInputState.Processing }
                 if (result.language != language || result.text.length > 1500) error("Invalid transcript")
-                val combined = listOf(previous, result.text).filter { it.isNotBlank() }.joinToString("\n")
-                if (combined.length > 1500) error("Transcript capacity exceeded")
-                updateActiveTranscript(combined)
-                val candidates = reviewText()
+                if (request != generation || screen != Screen.VOICE || practice != practicing) return@launch
+                val candidates = Batch.parse(result.text).map { it.candidate }
                 voiceState = if (candidates.isEmpty() || candidates.any {
                     it.name.isBlank() || it.quantity == null || it.unit == null || it.mode == null || it.price == null
                 }) VoiceInputState.NeedsCorrection(result) else VoiceInputState.Recognized(result)
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (_: Exception) {
-                if (generation == voiceGeneration) voiceState = VoiceInputState.Error
+                if (request == generation) voiceState = VoiceInputState.Error
             }
         }
     }

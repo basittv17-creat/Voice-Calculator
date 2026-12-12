@@ -52,11 +52,11 @@ fun CalculatorUi(
         MaterialTheme(colorScheme = calculatorColors) {
             if (!model.preferencesLoaded) {
                 Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                    CircularProgressIndicator()
+                    if (model.recoveryFailed) ErrorText(language.notice(Notice.IO_ERROR)) else CircularProgressIndicator()
                 }
                 return@MaterialTheme
             }
-            VoiceGuide(language, showVoiceGuide, onPractice = model::beginPractice) { showVoiceGuide = false }
+            VoiceGuide(language, { model.writeSettings(settings.copy(language = it)) }, showVoiceGuide, onPractice = model::beginPractice) { showVoiceGuide = false }
             Scaffold(
                 snackbarHost = { SnackbarHost(snackbar) },
                 topBar = { CalculatorTopBar(model, onShare) },
@@ -103,6 +103,13 @@ private fun Home(model: BillViewModel, onMicrophone: () -> Unit) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { VoiceInputButton(model, onMicrophone) }
+        item { Suggestions(model) }
+        if (model.canUndo) item { UndoButton(model) }
+        if (model.pending.isNotEmpty()) item {
+            OutlinedButton(onClick = { model.open(Screen.VOICE) }) {
+                Text(language.pick("زیر جائزہ آئٹمز", "लंबित सामान") + " " + model.pending.size)
+            }
+        }
         billItemsTable(draft, settings, editable = true, edit = { model.editItem(it) },
             duplicate = model::duplicateItem, remove = { remove = it })
         item {
@@ -149,6 +156,7 @@ private fun BillEditor(model: BillViewModel) {
         item {
             Panel {
                 SummaryLine(language.text(Label.SUBTOTAL), settings.amount(model.subtotal, draft.currency))
+                DiscountMode(model)
                 Field(draft.discount, { model.updateDraft(draft.copy(discount = it)) },
                     language.text(Label.DISCOUNT), moneyInput = true, limit = 16, enabled = !model.busy)
                 val problem = model.calculation.exceptionOrNull() as? InvalidBill
@@ -207,6 +215,7 @@ private fun Checkout(
         billItemsTable(draft, settings)
         item {
             Panel {
+                DiscountMode(model)
                 Field(draft.discount, { model.updateDraft(draft.copy(discount = it)) },
                     language.text(Label.DISCOUNT), moneyInput = true, limit = 16, enabled = !model.busy)
                 Field(draft.received, { model.updateDraft(draft.copy(received = it)) },
@@ -262,6 +271,7 @@ private fun History(model: BillViewModel) {
             Field(search, { search = it }, language.text(Label.HISTORY_SEARCH))
             Text(language.text(Label.SEARCH_DATE_FORMAT))
         }
+        item { DailyTotals(model) }
         if (model.historyFailed) item { ErrorText(language.notice(Notice.IO_ERROR)) }
         if (!model.historyLoaded && !model.historyFailed) item { CircularProgressIndicator() }
         if (model.historyLoaded && matches.isEmpty()) item {
@@ -339,6 +349,8 @@ private fun Preferences(model: BillViewModel, onGuide: () -> Unit) {
     val settings = model.settings
     val language = settings.language
     Form {
+        Field(model.shop, model::updateShop, language.pick("دکان کا نام، رابطہ اور پتہ", "दुकान का नाम, संपर्क और पता"), limit = 300, lines = 3)
+        BackupControls(model)
         Section(language.text(Label.LANGUAGE))
         Languages(settings, !model.busy) { model.writeSettings(settings.copy(language = it)) }
         Section(language.text(Label.DEFAULT_CURRENCY))

@@ -231,7 +231,7 @@ private fun BillItemRow(
 ) {
     val language = settings.language
     val quantity = settings.number(item.quantity, trim = true) + " " + item.unitLabel(language)
-    val rate = if (item.mode == PriceMode.PER_UNIT) settings.amount(item.price, currency)
+    val rate = if (item.mode == PriceMode.PER_UNIT) settings.amount(item.price, currency) + "/" + item.rateUnit.label(language)
         else language.text(Label.WHOLE_QUANTITY)
     val total = settings.amount(item.lineTotal(currency), currency)
     Surface(color = Color.White, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {

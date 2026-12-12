@@ -23,7 +23,9 @@ class BillingRepository(private val database: BillingDatabase) {
             speechStatus = settings.speechStatus.name)
     )
 
-    suspend fun save(draft: Draft): Bill {
+    suspend fun recover() = dao.workspace()?.let { kotlinx.serialization.json.Json.decodeFromString<Workspace>(it) }
+    suspend fun checkpoint(value: Workspace) = dao.checkpoint(WorkspaceEntity(content = value.encode()))
+    suspend fun save(draft: Draft, afterSave: Workspace? = null): Bill {
         require(draft.items.isNotEmpty())
         val total = totals(draft)
         return database.withTransaction {
@@ -36,20 +38,43 @@ class BillingRepository(private val database: BillingDatabase) {
                 id, existing?.number ?: allocateNumber(),
                 existing?.createdAt ?: now, now, (existing?.revision ?: 0) + 1,
                 draft.customer, draft.notes, draft.currency.name,
-                total.subtotal.toPlainString(), total.discount.toPlainString(), "FIXED",
+                total.subtotal.toPlainString(), total.discount.toPlainString(), if (draft.percent) "PERCENT" else "FIXED",
                 total.grandTotal.toPlainString(), total.received.toPlainString(),
-                total.balance.toPlainString(), total.direction.name, true
+                total.balance.toPlainString(), total.direction.name, draft.shop, draft.discount.takeIf { draft.percent }, true
             )
             val items = draft.items.mapIndexed { position, item ->
                 ItemEntity(item.id, id, position, item.name, item.quantity.toPlainString(),
                     item.unit.name, item.customUnit, item.mode.name,
                     item.price.toPlainString().takeIf { item.mode == PriceMode.PER_UNIT },
-                    item.lineTotal(draft.currency).toPlainString(), item.originalPhrase)
+                    item.lineTotal(draft.currency).toPlainString(), item.rateUnit.name, item.originalPhrase)
             }
             dao.writeBill(row)
             dao.clearItems(id)
             dao.writeItems(items)
+            if (afterSave != null) checkpoint(afterSave)
             StoredBill(row, items).toDomain()
+        }
+    }
+
+    suspend fun backup() = HistoryBackup(1, dao.allBills())
+
+    suspend fun restore(backup: HistoryBackup, replace: Boolean) {
+        backup.validate()
+        database.withTransaction {
+            if (replace) dao.clearHistory()
+            val existing = dao.allBills()
+            val ids = existing.mapTo(mutableSetOf()) { it.bill.id }
+            val numbers = existing.mapTo(mutableSetOf()) { it.bill.number }
+            val maximum = (numbers + backup.bills.map { it.bill.number }).maxOfOrNull {
+                it.removePrefix("VC-").toLong()
+            } ?: 0L
+            dao.writeNumber(BillNumberCounter(nextNumber = maxOf(dao.nextNumber() ?: 1L, maximum + 1)))
+            for (stored in backup.bills) {
+                if (!ids.add(stored.bill.id)) continue
+                val number = if (numbers.add(stored.bill.number)) stored.bill.number else allocateNumber()
+                dao.writeBill(stored.bill.copy(number = number))
+                dao.writeItems(stored.items)
+            }
         }
     }
 
@@ -64,11 +89,11 @@ class BillingRepository(private val database: BillingDatabase) {
     }
 }
 
-private fun StoredBill.toDomain() = with(bill) {
+internal fun StoredBill.toDomain() = with(bill) {
     val draft = Draft(id, revision, items.sortedBy(ItemEntity::position).map {
         Item(it.id, it.name, it.quantity.toBigDecimal(), UnitType.valueOf(it.unit), it.customUnit,
-            PriceMode.valueOf(it.mode), (it.unitPrice ?: it.lineTotal).toBigDecimal(), it.originalPhrase)
-    }, Currency.valueOf(currency), discount, received, customer, notes)
+            PriceMode.valueOf(it.mode), (it.unitPrice ?: it.lineTotal).toBigDecimal(), it.originalPhrase, UnitType.valueOf(it.rateUnit ?: it.unit))
+    }, Currency.valueOf(currency), percentInput ?: discount, received, customer, notes, shop.orEmpty(), discountType == "PERCENT")
     Bill(id, number, createdAt, updatedAt, revision, draft,
         Totals(subtotal.toBigDecimal(), discount.toBigDecimal(), grandTotal.toBigDecimal(),
             received.toBigDecimal(), balance.toBigDecimal(), BalanceDirection.valueOf(direction)))

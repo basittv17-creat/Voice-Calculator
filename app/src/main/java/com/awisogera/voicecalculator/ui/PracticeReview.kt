@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.awasigogera.voicecalculator.ui
 
 import androidx.compose.material3.*
@@ -37,7 +39,7 @@ private data class PracticeFields(val name: String, val quantity: String, val un
 internal fun PracticeResult(language: Language, candidates: List<Candidate>) {
     var fields by remember(candidates) { mutableStateOf(candidates.map {
         PracticeFields(it.name, it.quantity?.toPlainString().orEmpty(), it.unit, it.mode,
-            it.price?.takeUnless { _ -> it.mentionedCurrency != null && it.mentionedCurrency != Currency.PKR }?.toPlainString().orEmpty())
+            it.price?.takeUnless { _ -> it.rateUnit?.let { rate -> rate != it.unit } == true || it.mentionedCurrency != null && it.mentionedCurrency != Currency.PKR }?.toPlainString().orEmpty())
     }) }
     var confirmed by remember(candidates) { mutableStateOf(false) }
     fun edit(index: Int, change: (PracticeFields) -> PracticeFields) {

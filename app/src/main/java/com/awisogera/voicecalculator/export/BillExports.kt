@@ -22,7 +22,7 @@ import java.util.UUID
 import java.util.concurrent.Executors
 
 enum class ExportFormat(val extension: String, val mime: String) {
-    PDF("pdf", "application/pdf"), CSV("csv", "text/csv"),
+    TEXT("txt", "text/plain"), PDF("pdf", "application/pdf"), CSV("csv", "text/csv"),
     XLSX("xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 }
 
@@ -36,6 +36,10 @@ object BillExports {
 
     suspend fun share(context: Context, document: BillDocument, format: ExportFormat): Intent =
         withContext(Dispatchers.IO) {
+            if (format == ExportFormat.TEXT) return@withContext Intent(Intent.ACTION_SEND).apply {
+                type = format.mime
+                putExtra(Intent.EXTRA_TEXT, document.plainText())
+            }
             val root = File(context.cacheDir, "bill-exports")
             val cutoff = System.currentTimeMillis() - 86_400_000L
             root.listFiles()?.filter { it.lastModified() < cutoff }?.forEach { it.deleteRecursively() }
@@ -58,6 +62,7 @@ object BillExports {
         }
 
     private fun write(output: OutputStream, document: BillDocument, format: ExportFormat) = when (format) {
+        ExportFormat.TEXT -> output.write(document.plainText().toByteArray(Charsets.UTF_8))
         ExportFormat.PDF -> BillPdf.a4(document).write(output)
         ExportFormat.CSV -> SpreadsheetWriter.csv(document, output)
         ExportFormat.XLSX -> SpreadsheetWriter.xlsx(document, output)

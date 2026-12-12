@@ -2,7 +2,7 @@
 
 A local-first Android bill calculator for Pakistani Urdu and Hindi. The Kotlin and Compose source on `main` implements manual bill creation, decimal calculations, Room history, transcript-to-item review, and PDF, print, share, CSV, and XLSX. Urdu uses RTL layout and Hindi uses LTR.
 
-**Current status:** 76% overall and 84% across source workstreams, revised weighted estimates after identifying remaining parser and unsaved-draft gaps (previous 81%/89% is historical). Manual billing, storage, parsing, and exports have undergone source review. Mobile testing has not started. The default app displays model unavailable. The opt-in debug source implements local microphone capture and Shruti decoding with two checksum-pinned packs. Model loading and quality still require device tests. See the [evidence tracker](MASTER_COMMAND.md#187-current-evidence-and-progress) and [device checklist](docs/device-checklist.md).
+**Current Section 22 estimate:** 80% overall and 88% across source workstreams. The earlier Section 19 estimate was 81% overall and 89% across source workstreams. Manual billing, storage, parsing, and exports have undergone source review. Mobile testing has not started. The default app displays model unavailable. The opt-in debug source implements local microphone capture and Shruti decoding with two checksum-pinned packs. Model loading and quality still require device tests. See the [evidence tracker](MASTER_COMMAND.md#187-current-evidence-and-progress) and [device checklist](docs/device-checklist.md).
 
 ## Project setup for a future authorized build
 
@@ -20,9 +20,9 @@ Version references: [AGP](https://developer.android.com/build/releases/agp-9-1-0
 
 ## Bill and export behavior
 
-- Add an item manually, or type one item per line on the voice screen and review each proposed row. A row needs a name, positive quantity, unit, nonnegative price, and explicit price mode. Quantity accepts up to six fractional digits and monetary inputs up to two.
+- Add an item manually, or speak or type multiple items and review each proposed row before confirming selected rows. A row needs a name, positive quantity, unit, nonnegative price, and explicit price mode. Quantity accepts up to six fractional digits and monetary inputs up to two.
 - Per-unit prices are multiplied by quantity. Each line is rounded to the currency's two decimal places with `HALF_UP` before summing. A fixed discount cannot exceed the subtotal. Received money determines whether the bill is outstanding, exact, or needs change. Totals are decimal values throughout.
-- Saving allocates a permanent bill number, such as `VC-000001`. Room replaces a bill and its rows in one transaction, preserving its number and creation date and guarding against stale edits. Search covers bill number, creation date, item names, and customer. An unsaved draft lives in the activity's view model and remains available across rotation. Save is required for persistence after process termination.
+- Saving allocates a permanent bill number, such as `VC-000001`. Room replaces a bill and its rows in one transaction, preserving its number and creation date and guarding against stale edits. Search covers bill number, creation date, item names, and customer. Room checkpoints the unsaved draft and pending review workspace separately from saved history.
 - PDF and printing use the same layout. Storage Access Framework writes a file to the chosen location. The Android Sharesheet receives a read-only content URI for an app-cache copy. CSV uses UTF-8 and quotes text. XLSX uses standard Office Open XML parts and numeric cells up to 15 significant digits. Longer exact decimals are stored as text to avoid spreadsheet precision loss.
 
 ## Documentation
@@ -43,18 +43,27 @@ Shop-phrase review now covers Urdu and Hindi fractional quantities, mixed script
 
 The Android source-set configuration selects the standard or evaluation engine using the [built-in Kotlin DSL](https://developer.android.com/build/migrate-to-built-in-kotlin). Print layout and writing run on a serial worker. CSV records have five fields and XLSX preserves literal escape sequences. Room restart, rollback and conflict checks have instrumentation test source in [androidTest](app/src/androidTest/). Runtime results remain pending.
 
+
+## Continuous billing
+
+Speak or type a short multi-item utterance. Check each transcript segment, resolve ambiguous prices and select the rows to post. Another recording appends a separate session. Edit a pending phrase, insert a newline to split, or merge the next row. Each batch confirmation previews the subtotal and supports undo. The debug speech engine keeps its 15-second capture limit.
+
+Gram/kilogram and mL/litre rate denominators support exact conversion. Full line prices are authoritative. Percent discounts round half-up once on the subtotal. Settings provide shop details and history backup/restore. Home offers optional recent/favorite suggestions. History shows daily totals by currency. Text, PDF, CSV and XLSX are available for export or sharing.
+
+Section 20 weights: A 100%, B 100%, C 100%, D 100%, E 60%, F 90%, G 100%, H 90%, I 0%. Parser field accuracy, device lifecycle, restores and release privacy verification await device evidence.
+
 ## Section 21 voice review source milestone
 
 A local first-use Urdu/Hindi guide is shown and can be reopened on the voice screen. The editor previews both totals for ambiguous prices. The optional debug evaluation engine tries both installed language packs sequentially on the same audio, with the second transcript available for explicit selection. This is untested source, not streaming or production recognition. Both model binaries and actual device results remain absent; see MASTER_COMMAND.md section 21.
 
 ## Section 22 spoken tutorial source
 
-First launch attempts to narrate the fixed Urdu/Hindi tutorial using an already-installed non-network Android TTS voice. Replay and stop controls are available; the guide shows a separate sample bill of PKR 600 and falls back to text if audio is unavailable. No bundled recording yet; device validation and interactive practice are pending. See MASTER_COMMAND.md section 22.
+First launch attempts to narrate the fixed Urdu/Hindi tutorial using an already-installed non-network Android TTS voice. Replay and stop controls are available; the guide shows a separate sample bill of PKR 600 and falls back to text if audio is unavailable. Interactive practice is isolated from real bills. Bundled recordings and device validation remain pending. See MASTER_COMMAND.md section 22.
 
 ### Guided practice and batch review follow-up
 
 The guide can open a separate practice session using microphone input if the evaluation model is ready, or typed/sample text otherwise. Editable candidate fields and explicit confirmation compare the two demo items and PKR 600 against the expected result; no real bill is changed. Currency-ended complete clauses can be reviewed separately even without line breaks; uncertain boundaries stay editable as a whole. Repeated recording appends instead of replacing prior text. No bundled narration, streaming or production speech model is claimed. Tests remain source-only.
 
-Batch review now permits explicit multi-row selection with separate unit/line-price choices, a selected monetary total, and snapshot-guarded application. Settings also opens the guide. The four-item fixtures and practice workflow require authorized runtime testing. See section 22.5 for revised estimates.
+Batch review now permits explicit multi-row selection with separate unit/line-price choices, a selected monetary total, and snapshot-guarded application. Settings also opens the guide. The four-item fixtures and practice workflow require authorized runtime testing. See section 22.7 for current estimates.
 
 The narrator now prefers optional packaged Urdu/Hindi fixed audio resources, then uses installed non-network TTS or readable text. No narration audio files are present. See [tutorial audio requirements](docs/tutorial-audio.md).

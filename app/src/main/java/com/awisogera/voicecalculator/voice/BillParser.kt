@@ -4,6 +4,7 @@ import com.awasigogera.voicecalculator.domain.Currency
 import com.awasigogera.voicecalculator.domain.PriceMode
 import com.awasigogera.voicecalculator.domain.UnitType
 import com.awasigogera.voicecalculator.domain.normalizeDigits
+import com.awasigogera.voicecalculator.domain.compatible
 import java.math.BigDecimal
 import java.text.Normalizer
 import java.util.Locale
@@ -16,7 +17,8 @@ data class Candidate(
     val mode: PriceMode?,
     val price: BigDecimal?,
     val conflictingMarkers: Boolean,
-    val mentionedCurrency: Currency?
+    val mentionedCurrency: Currency?,
+    val rateUnit: UnitType? = null
 )
 
 object BillParser {
@@ -35,18 +37,18 @@ object BillParser {
     ).flatMap { (unit, words) -> words.split('|').map { it.split(' ') to unit } }
         .sortedByDescending { it.first.size }
     private val markers = listOf(
-        PriceMode.PER_UNIT to "فی|فی یونٹ|ہر|کے حساب سے|प्रति|हर|per unit|per|each|unit price",
-        PriceMode.LINE_TOTAL to "کل قیمت|کل رقم|مجموعی قیمت|کل|کُل|कुल कीमत|कुल क़ीमत|कुल दाम|कुल|line total|total price|total"
+        PriceMode.PER_UNIT to "بحساب|فی|فی یونٹ|ہر|کے حساب سے|प्रति|हर|per unit|per|each|unit price",
+        PriceMode.LINE_TOTAL to "kul qeemat|kul keemat|kul|کل قیمت|کل رقم|مجموعی قیمت|کل|کُل|कुल कीमत|कुल क़ीमत|कुल दाम|कुल|line total|total price|total"
     ).flatMap { (mode, phrases) -> phrases.split('|').map { it.split(' ') to mode } }
         .sortedByDescending { it.first.size }
-    private val negatives = setOf("منفی", "مائنس", "माइनस", "ऋणात्मक", "minus", "negative")
+    private val negatives = setOf("نہیں", "نہی", "नहीं", "nahi", "not", "cancel", "noise", "منفی", "مائنس", "माइनस", "ऋणात्मक", "minus", "negative")
     private val explicitCurrencies = mapOf(
         "pkr" to Currency.PKR, "₨" to Currency.PKR,
         "inr" to Currency.INR, "₹" to Currency.INR,
         "usd" to Currency.USD, "$" to Currency.USD, "aed" to Currency.AED
     )
     private val currency = setOf("روپے", "روپیہ", "روپیے", "रुपये", "रुपए", "रुपया", "रूपये",
-        "rs", "rupee", "rupees") + explicitCurrencies.keys
+        "rupay", "rupaye", "rupe", "rs", "rupee", "rupees") + explicitCurrencies.keys
 
     fun parse(phrase: String): Candidate {
         val normalized = normalizeDigits(Normalizer.normalize(phrase, Normalizer.Form.NFC))
@@ -55,7 +57,11 @@ object BillParser {
         val malformed = numericRun.findAll(normalized).any {
             !grouped.matches(it.value) && !it.value.matches(Regex("[0-9]+\\.[0-9]+"))
         } || Regex("[0-9]\\s*[/⁄]\\s*[0-9]").containsMatchIn(normalized)
-        val original = tokensPattern.findAll(normalized).map { it.value }.toList()
+        val grocery = Regex("(آٹا|چینی|گھی|چاول|دال|مکھن|آلو|گوشت|مصالحہ|پنیر)")
+        val weighed = if (grocery.containsMatchIn(normalized)) normalized
+            .replace(Regex("(?<!\\S)(ایک\\s+)?پاؤ(?!\\S|\\s+کلو)"), "250 گرام")
+            .replace(Regex("(?<!\\S)دو\\s+250 گرام"), "500 گرام") else normalized
+        val original = tokensPattern.findAll(weighed).map { it.value }.toList()
         val tokens = original.map { word ->
             word.lowercase(Locale.ROOT).replace('ي', 'ی').replace('ك', 'ک')
                 .replace(",", "").replace("٬", "")
@@ -69,7 +75,8 @@ object BillParser {
                 cursor += marker.first.size
             }
         }
-        val firstMarker = markerSpans.firstOrNull()?.first ?: tokens.size
+        val bare = tokens.indexOfFirst { it in setOf("قیمت", "कीमत", "قیمتیں", "price", "qeemat", "keemat", "بھاؤ", "भाव", "bhao", "rate", "ریٹ", "रेट") }
+        val firstMarker = markerSpans.firstOrNull()?.first ?: bare.takeIf { it >= 0 } ?: tokens.size
         val unitSpans = tokens.indices.mapNotNull { index ->
             unitWords.firstOrNull { (words, _) -> tokens.matches(index, words) }
                 ?.let { Triple(index, index + it.first.size, it.second) }
@@ -105,6 +112,7 @@ object BillParser {
         val price = when {
             priceNumbers.isNotEmpty() -> priceNumbers.singleOrNull()
             markerSpans.size == 1 -> numbers.filter { it.first >= markerSpans.first().second }.singleOrNull()
+            bare >= 0 -> numbers.filter { it.first > bare }.singleOrNull()
             quantity != null -> numbers.filter { it.first >= maxOf(quantity.second.end, requireNotNull(unit).second) }
                 .singleOrNull()
             else -> null
@@ -126,13 +134,19 @@ object BillParser {
         val negative = tokens.any { it.startsWith('-') || it in negatives }
         val currencies = tokens.mapNotNull(explicitCurrencies::get).distinct()
         val extraNumbers = numbers.size > 2 || bareNumbers.size > 1
-        val invalidAmounts = negative || malformed || extraNumbers || currencies.size > 1
+        val unparsed = tokens.indices.any { i ->
+            i > firstMarker && tokens[i] !in currency &&
+                markerSpans.none { i in it.first until it.second } &&
+                unitSpans.none { i in it.first until it.second } &&
+                numbers.none { i in it.first until it.second.end }
+        }
+        val invalidAmounts = unparsed || "پاؤ" in tokens || negative || malformed || extraNumbers || currencies.size > 1
         val conflicting = invalidAmounts || markerSpans.size > 1 || itemUnits.size > 1 || priceNumbers.size > 1 ||
-            rateUnits.size > 1 || (unit != null && rateUnits.any { it.third != unit.third })
+            rateUnits.size > 1 || (unit != null && rateUnits.any { !unit.third.compatible(it.third) })
         return Candidate(
             phrase, name, quantityValue.takeUnless { invalidAmounts }, unit?.third,
             markerSpans.singleOrNull()?.third?.takeUnless { conflicting },
-            price?.second?.value?.takeUnless { invalidAmounts }, conflicting, currencies.singleOrNull()
+            price?.second?.value?.takeUnless { invalidAmounts }, conflicting, currencies.singleOrNull(), rateUnits.singleOrNull()?.third
         )
     }
 

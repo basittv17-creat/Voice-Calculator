@@ -25,6 +25,8 @@ private const val FRAME = RATE / 50
 private const val MAX_FRAMES = 15 * 50
 
 private class LocalEngine(private val assets: AssetManager) : SpeechRecognitionEngine {
+    @Volatile private var finishRequested = false
+    override fun finish() { finishRequested = true }
     private val session = Mutex()
     private val folders = mapOf(Language.URDU to "models/ur", Language.HINDI to "models/hi")
     private val supported = folders.filterValues { dir ->
@@ -37,8 +39,16 @@ private class LocalEngine(private val assets: AssetManager) : SpeechRecognitionE
     override fun isReady(language: Language) = language in supported
 
     override suspend fun transcribe(language: Language, onProcessing: () -> Unit) = session.withLock {
+        finishRequested = false
         val folder = supported.getValue(language)
-        val audio = withContext(Dispatchers.IO) { capture() }
+        var captured: FloatArray? = null
+        try {
+            withContext(Dispatchers.IO) { captured = capture() }
+        } catch (failure: Throwable) {
+            captured?.fill(0f)
+            throw failure
+        }
+        val audio = requireNotNull(captured)
         try {
             currentCoroutineContext().ensureActive()
             onProcessing()
@@ -84,6 +94,7 @@ private class LocalEngine(private val assets: AssetManager) : SpeechRecognitionE
             withTimeoutOrNull(17000L) {
                 while (offset < samples.size) {
                     ensureActive()
+                    if (finishRequested) break
                     val count = recorder.read(samples, offset, FRAME - offset % FRAME, AudioRecord.READ_NON_BLOCKING)
                     check(count >= 0)
                     if (count == 0) {

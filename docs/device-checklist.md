@@ -37,6 +37,18 @@
 
 پرنٹ کا پیش نظارہ بناتے وقت منسوخ کریں، پھر دوبارہ کھول کر درمیان کا صفحہ منتخب کریں۔ CSV میں کوما، نئی سطر اور دوہرے کوٹیشن والے نام دیکھیں۔ XLSX میں مثلاً SKU _x0041_ جیسا نام جوں کا توں دکھنا چاہیے۔ دستی بل میں محفوظ کرنے کے فوراً بعد ایپ بند کر کے دوبارہ کھولیں اور پہلے سے منتخب زبان اور بل کی تصدیق کریں۔
 
+## مسلسل آواز سے بل اور بحالی
+
+آٹا دو کلو کل قیمت پانچ سو روپے چاول چار کلو کل قیمت چھ سو روپے چینی دو کلو کل قیمت چار سو روپے مٹھائی ایک کلو کل قیمت نو سو روپے
+
+ایک ہی جملہ بولیں، پھر ختم کر کے جائزہ لیں۔ چار قطاریں، 9 کلو اور 2400 روپے دیکھیں۔ کل قیمت کے بجائے صرف قیمت بولیں۔ چاروں پوری قیمت منتخب کرنے پر 2400 اور فی کلو منتخب کرنے پر 5100 ہونے چاہییں۔ ایک ہی قطار کو دو بار تصدیق کرنے سے دوبارہ شامل نہیں ہونا چاہیے۔ واضح قیمت کو اجتماعی انتخاب سے تبدیل نہیں ہونا چاہیے۔ ہندی میں یہی جملہ دہرائیں۔ PKR برقرار رہے۔
+
+دوسرا جملہ شامل کریں، ایک قطار حذف کریں، متن میں نئی سطر دے کر تقسیم کریں، دو قطاریں ملائیں، پھر ایپ بند کر کے دوبارہ کھولیں۔ مسودہ، متن اور نامکمل قطاریں چیک کریں۔ بل بننے کے بعد واپس کرنے اور اگلے بل کا نمبر دیکھیں۔ 250 گرام پر 400 روپے فی کلو سے 100 اور 1.5 کلو پر 120 سے 180 ہونے چاہییں۔ درجن اور عدد کے خلاصے الگ رہیں۔
+
+بیک اپ کے لیے فرضی بل استعمال کریں۔ فائل محفوظ کر کے پہلے ضم کریں، پھر علیحدہ آزمائشی ڈیٹا پر مکمل تبدیلی کی تصدیق کریں۔ خراب فائل پر موجودہ ہسٹری برقرار رہنی چاہیے۔ مختلف کرنسیوں کے یومیہ مجموعے الگ دیکھیں۔ فی صد رعایت، دکان کا پتہ اور سادہ متن کی رسید چیک کریں۔
+
+ہر ماڈل، زبان، فون اور شور کی سطح کے لیے درست نام، مقدار، اکائی، رقم، قیمت کی قسم، قطاروں کی تعداد اور حتمی بل گنیں۔ کتنی قطاریں ہاتھ سے درست کی گئیں، رفتار، RAM، خالی جگہ، بیٹری اور فون کا درجۂ حرارت بھی درج کریں۔ خاموشی، اجازت واپس لینے، منسوخی اور ایئرپلین موڈ کو الگ جانچیں۔
+
 ## پہلی بار صوتی رہنمائی (Section 22)
 
 - پہلی بار کھولیں: اردو رہنمائی، ٹماٹر 400 اور چینی 200، کل 600 روپے دیکھیں؛ نصب مقامی آواز ہو تو خودکار رہنمائی سنیں۔ اصل بل خالی رہے۔
@@ -52,3 +64,5 @@
 - Review the four-item Section 20 example. Set all bare prices to line totals (2400 PKR), then per-unit (5100 PKR) on a fresh draft. Confirm only selected rows; change a price interpretation and verify its selection is cleared. Double-tap apply and verify no duplicate items. Preserve unselected phrases and explicit rate modes. Reopen the guide from Settings.
 
 - Once both approved narration assets exist, verify packaged playback takes precedence over TTS, works without internet and without a system voice, stops on background/dismissal, and retries/falls back honestly if playback fails. Verify both language scripts and native pronunciation.
+
+- In airplane mode check both first-use languages, replay after process restart, corrupt or missing saved lesson, interrupted synthesis, background stop, and text fallback. Try incorrect quantities totaling PKR 600, then correct them. Check append, replace, cancel and return to the untouched original bill.

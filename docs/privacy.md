@@ -12,8 +12,12 @@ This is the implementation audit for the source milestone. A release privacy pol
 
 Before release, inspect the permission and provider declarations after dependency resolution. Exercise offline startup, model absence, permission denial and revocation, activity stop, SAF cancellation, Sharesheet grants, and device backup/transfer behavior. Repeat the audit when a production model or new data flow is introduced.
 
+The private Room workspace also holds unfinished text, review rows, favorites and optional shop details. Local backup and restore use user-selected document URIs. A backup contains readable saved bills, including original phrases. Text sharing sends receipt text to the destination the user selects. No microphone audio is included.
+
 ## Tutorial narration
 
 The source uses the installed Android TTS service for fixed, non-personal tutorial text only, selecting a matching language voice marked non-network and not marked missing data. It does not pass user bills or transcripts, request INTERNET, download voices, or record tutorial audio. Playback stops on dismissal/background. A system engine is a separate service; verify its actual offline behavior before release. Text fallback is available without TTS. Guide acknowledgement and first autoplay attempt are kept in app-local preferences.
 
 Fixed bundled tutorial narration, if added later, is played from app resources without passing any bill or transcript to playback. The existing installed non-network TTS fallback receives only the fixed tutorial script. No bundled audio is present in this source milestone.
+
+Only the fixed script is passed to installed offline TTS and may be stored in private no-backup storage for replay. Clearing app data removes it. Practice text stays separate from the durable bill workspace.

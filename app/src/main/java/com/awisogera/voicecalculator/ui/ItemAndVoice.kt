@@ -19,8 +19,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.awasigogera.voicecalculator.domain.*
 import com.awasigogera.voicecalculator.voice.VoiceInputState
-import com.awasigogera.voicecalculator.voice.BatchReview
-import com.awasigogera.voicecalculator.voice.Candidate
+import com.awasigogera.voicecalculator.voice.Batch
 import java.util.UUID
 
 @Composable
@@ -45,12 +44,15 @@ internal fun EditItem(model: BillViewModel) {
     val mode = modeName?.let(PriceMode::valueOf)
     val quantityValue = decimal(quantity, 6)?.takeIf { it.signum() > 0 }
     val priceValue = decimal(price, currency.scale)
+    var denominator by rememberSaveable { mutableStateOf((item?.rateUnit ?: candidate?.rateUnit)?.name) }
+    val rateUnit = denominator?.let(UnitType::valueOf) ?: unit
     val canApply = name.isNotBlank() && name.length <= 100 && quantityValue != null &&
-        unit != null && (unit != UnitType.OTHER || customUnit.isNotBlank()) && mode != null && priceValue != null
+        unit != null && (mode != PriceMode.PER_UNIT || (rateUnit != null && unit.compatible(rateUnit))) && (unit != UnitType.OTHER || customUnit.isNotBlank()) && mode != null && priceValue != null
     val example = if (canApply) Item(
         id = item?.id ?: "preview", name = name.trim(), quantity = requireNotNull(quantityValue),
         unit = requireNotNull(unit), customUnit = if (unit == UnitType.OTHER) customUnit.trim() else "",
         mode = requireNotNull(mode), price = requireNotNull(priceValue),
+        rateUnit = if (mode == PriceMode.PER_UNIT) requireNotNull(rateUnit) else requireNotNull(unit),
         originalPhrase = item?.originalPhrase ?: candidate?.phrase
     ) else null
 
@@ -99,6 +101,13 @@ internal fun EditItem(model: BillViewModel) {
                 Text(language.text(Label.LINE_PRICE))
             })
         }
+        if (mode == PriceMode.PER_UNIT && unit != null) Actions {
+            UnitType.entries.filter { unit.compatible(it) }.forEach { option ->
+                FilterChip(rateUnit == option, { denominator = option.name }, {
+                    Text(language.pick("فی ", "प्रति ") + option.label(language))
+                })
+            }
+        }
         if (currencyMismatch) {
             ErrorText(language.text(Label.CURRENCY_MISMATCH))
         }
@@ -127,7 +136,8 @@ internal fun EditItem(model: BillViewModel) {
 @Composable
 internal fun VoiceScreen(model: BillViewModel, onMicrophone: () -> Unit, onGuide: () -> Unit) {
     val language = model.settings.language
-    var reviewText by rememberSaveable { mutableStateOf<String?>(null) }
+
+    val transcript = model.activeTranscript
     val state = model.voiceState
     val result = when (state) {
         is VoiceInputState.Recognized -> state.result
@@ -137,17 +147,6 @@ internal fun VoiceScreen(model: BillViewModel, onMicrophone: () -> Unit, onGuide
     val ready = model.speech.isReady(language)
     val visibleState = if (!ready && state == VoiceInputState.Idle) VoiceInputState.ModelUnavailable else state
     val active = state == VoiceInputState.Listening || state == VoiceInputState.Processing
-    val transcript = model.activeTranscript
-    val reviewed = reviewText == transcript && reviewText != null
-    val candidates = remember(reviewed, transcript, model.practicing) {
-        if (reviewed) model.reviewText() else emptyList()
-    }
-    LaunchedEffect(state) {
-        if (state is VoiceInputState.Recognized || state is VoiceInputState.NeedsCorrection) {
-            reviewText = transcript
-        }
-    }
-
     Form {
         if (model.practicing) Panel(mint) {
             Text(language.pick("پریکٹس — اصل بل محفوظ ہے", "अभ्यास — वास्तविक बिल सुरक्षित है"), style = MaterialTheme.typography.titleMedium)
@@ -155,134 +154,81 @@ internal fun VoiceScreen(model: BillViewModel, onMicrophone: () -> Unit, onGuide
             Text(language.pick("متوقع: 2 کلو، 600 روپے۔ دوبارہ بولنے سے پہلے غلط متن درست یا صاف کریں۔", "अपेक्षित: 2 किलो, 600 रुपये। फिर बोलने से पहले गलत पाठ सुधारें या साफ करें।"))
             TextButton(onClick = model::endPractice) { Text(language.pick("پریکٹس ختم کریں", "अभ्यास समाप्त करें")) }
         }
+        Section(language.pick("آواز کا متن", "आवाज़ का पाठ"))
+        Text(language.pick("ریکارڈنگ مکمل ہونے پر متن ظاہر ہوگا۔", "रिकॉर्डिंग पूरी होने पर पाठ दिखेगा।"))
+        Field(transcript, model::updateActiveTranscript, language.pick("متن دیکھیں یا درست کریں", "पाठ देखें या सुधारें"),
+            limit = 1500, lines = 5, enabled = !active)
         Panel(mint) {
             if (ready) Text(language.text(Label.EVALUATION))
-            Button(onClick = onMicrophone, enabled = ready && !active && state != VoiceInputState.RequestingPermission,
+            Button(onClick = onMicrophone, enabled = ready && result == null && !active && state != VoiceInputState.RequestingPermission,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 62.dp)) {
                 MicrophoneIcon()
                 Spacer(Modifier.width(8.dp))
                 Text(if (transcript.isNotBlank()) language.pick("مزید بولیں", "और बोलें") else language.text(Label.SPEAK))
             }
+            if (state == VoiceInputState.Listening) Button(onClick = model::finishVoice) {
+                Text(language.pick("مکمل کریں اور جائزہ لیں", "समाप्त करें और देखें"))
+            }
             if (active) TextButton(onClick = model::cancelVoice) {
-                Text(language.text(Label.STOP_MIC))
+                Text(language.text(Label.CANCEL))
             }
             Text(language.voiceState(visibleState), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             Text(language.text(Label.PERMISSION_REASON))
             TextButton(onClick = onGuide, enabled = !active && state != VoiceInputState.RequestingPermission) { Text(language.pick("بولنے کا طریقہ / دوبارہ سنیں", "बोलने का तरीका / फिर सुनें")) }
         }
-        Text(language.pick("آپ کے بولے گئے الفاظ — بل میں شامل کرنے سے پہلے دیکھیں", "आपके बोले हुए शब्द — बिल में जोड़ने से पहले जाँचें"), style = MaterialTheme.typography.titleMedium)
-        if (active) Text(language.pick("موجودہ انجن ریکارڈنگ کے بعد متن دکھاتا ہے۔", "मौजूदा इंजन रिकॉर्डिंग के बाद शब्द दिखाता है।"))
-        Field(transcript, {
-            model.updateActiveTranscript(it)
-            reviewText = null
-        }, language.text(Label.TRANSCRIPT_INPUT), limit = 1500, lines = 6, enabled = !active)
-        result?.alternativeText?.let { alternative ->
-            Panel {
-                Text(language.pick("دوسرے زبان ماڈل کا نتیجہ — صرف موازنے کے لیے", "दूसरे भाषा मॉडल का परिणाम — केवल तुलना के लिए"))
-                Text(alternative)
-                Text(language.pick("دونوں نتائج میں مقدار اور قیمت چیک کریں؛ کوئی بھی نتیجہ خودکار طور پر درست نہیں سمجھا جاتا۔", "दोनों परिणामों में मात्रा और कीमत जाँचें; कोई भी परिणाम स्वतः सही नहीं माना जाता।"))
-                Text(language.pick("اگر دوسرا متن بہتر ہو تو اوپر صرف متعلقہ حصہ خود درست کریں۔", "यदि दूसरा पाठ बेहतर हो तो ऊपर केवल संबंधित भाग स्वयं सुधारें।"))
-            }
+        if (result != null) {
+            SpeechChoices(model, result)
+            TextButton(onClick = model::cancelVoice) { Text(language.text(Label.CANCEL)) }
         }
-        Actions {
-            OutlinedButton(onClick = { model.updateActiveTranscript(if (model.practicing) PracticeReview.sample(language) else language.sample()); reviewText = null }, enabled = !active && transcript.isBlank()) {
-                Text(language.text(Label.LOAD_EXAMPLE))
-            }
-            Button(onClick = { reviewText = transcript }, enabled = !active && transcript.isNotBlank()) {
-                Text(language.text(Label.REVIEW_ITEM))
-            }
-        }
-        if (model.practicing && reviewed && !active) {
-            key(transcript) { PracticeResult(language, candidates) }
-        }
-        if (!model.practicing && reviewed && !active && state != VoiceInputState.RequestingPermission && candidates.isNotEmpty()) {
-            key(transcript, model.draft.currency) {
-                VoiceBatchPanel(model, transcript, candidates) {
-                    reviewText = model.activeTranscript
+        if (!active && result == null) {
+            Actions {
+                OutlinedButton(onClick = {
+                    model.updateActiveTranscript(if (model.practicing) PracticeReview.sample(language) else language.sample())
+                }, enabled = transcript.isBlank()) { Text(language.text(Label.LOAD_EXAMPLE)) }
+                if (!model.practicing) Button(onClick = model::reviewText, enabled = transcript.isNotBlank()) {
+                    Text(language.text(Label.REVIEW_ITEM))
                 }
             }
-        }
-        if (!model.practicing) candidates.forEachIndexed { index, candidate ->
-            Panel {
-                Text(candidate.phrase)
-                val fieldsMissing = candidate.name.isBlank() || candidate.quantity == null ||
-                    candidate.unit == null || candidate.price == null
-                if (fieldsMissing || candidate.mode == null || candidate.conflictingMarkers) {
-                    ErrorText(language.text(Label.REVIEW_WARNING))
+            if (model.practicing) {
+                if (transcript.isNotBlank()) key(transcript) {
+                    PracticeResult(language, remember(transcript) { Batch.parse(transcript).map { it.candidate } })
                 }
-                OutlinedButton(enabled = !active && state != VoiceInputState.RequestingPermission, onClick = { model.editItem(candidate = candidate, rowIndex = index) }) {
-                    Text(language.text(Label.OPEN_CANDIDATE))
-                }
-            }
+            } else BatchReview(model)
         }
     }
 }
 
-/** Explicit selection for complete rows; unresolved rows remain in the transcript. */
 @Composable
-private fun VoiceBatchPanel(model: BillViewModel, snapshot: String, candidates: List<Candidate>, onApplied: () -> Unit) {
-    val language = model.settings.language
-    val currency = model.draft.currency
-    var choices by remember { mutableStateOf<Map<Int, PriceMode>>(emptyMap()) }
-    var selected by remember { mutableStateOf<Set<Int>>(emptySet()) }
-    fun chosen(index: Int) = candidates[index].mode ?: choices[index]
-    fun preview(index: Int) = BatchReview.item(candidates[index], chosen(index), currency, "preview-$index")
-    val ready = selected.mapNotNull { index -> preview(index) }
-    Panel(mint) {
-        Section(language.pick("آئٹمز ایک ساتھ چیک کریں", "वस्तुएँ एक साथ जाँचें"))
-        Text(language.pick("درست آئٹمز خود منتخب کریں۔ نام یا مقدار غلط ہو تو نیچے الگ ترمیم کریں۔", "सही वस्तुएँ स्वयं चुनें। नाम या मात्रा गलत हो तो नीचे अलग सुधारें।"))
-        Actions {
-            PriceMode.entries.forEach { mode ->
-                OutlinedButton(onClick = {
-                    val affected = candidates.indices.filter { i -> candidates[i].mode == null && !candidates[i].conflictingMarkers }
-                    choices = choices + affected.associateWith { mode }
-                    selected = selected - affected.toSet()
-                }) {
-                    Text(if (mode == PriceMode.LINE_TOTAL)
-                        language.pick("تمام غیر واضح: کل قیمت", "सभी अस्पष्ट: कुल कीमत")
-                    else language.pick("تمام غیر واضح: فی اکائی", "सभी अस्पष्ट: प्रति इकाई"))
-                }
+private fun SpeechChoices(model: BillViewModel, result: com.awasigogera.voicecalculator.voice.TranscriptionResult) {
+    val lang = model.settings.language
+    val currency = if (model.practicing) Currency.PKR else model.draft.currency
+    val options = listOfNotNull(result.text, result.alternativeText).distinct()
+    if (options.size == 1) Text(lang.pick("ایک ہی نتیجہ دستیاب ہے۔", "एक ही परिणाम उपलब्ध है।"))
+    for (text in options) {
+        if (text.length > 1500) continue
+        val rows = remember(text) { Batch.parse(text) }
+        val items = rows.mapNotNull { it.item(currency) }
+        Panel {
+            Text(text)
+            Text(lang.text(Label.ITEM_LIST) + " · " + rows.size)
+            rows.forEach { row ->
+                val item = row.item(currency)
+                if (item == null) ErrorText(row.raw + " · " + lang.text(Label.REVIEW_WARNING))
+                else Text(item.name + " · " + item.quantity.toPlainString() + " " + item.unitLabel(lang) +
+                    " · " + item.price.toPlainString() + " " +
+                    (if (item.mode == PriceMode.LINE_TOTAL) lang.text(Label.LINE_PRICE) else "/" + item.rateUnit.label(lang)) +
+                    " = " + model.settings.amount(item.lineTotal(currency), currency))
+            }
+            if (items.size == rows.size && items.isNotEmpty()) {
+                Text(model.settings.amount(subtotal(Draft(items = items, currency = currency)), currency))
+            }
+            Button(onClick = { model.acceptSpeech(result, text, false) }) {
+                Text(lang.pick("یہ متن شامل کریں", "यह पाठ जोड़ें"))
+            }
+            if (model.activeTranscript.isNotBlank()) OutlinedButton(onClick = { model.acceptSpeech(result, text, true) }) {
+                Text(lang.pick("صرف موجودہ متن بدلیں", "केवल मौजूदा पाठ बदलें"))
             }
         }
-        candidates.forEachIndexed { index, candidate ->
-            key(index) {
-                HorizontalDivider()
-                Text(candidate.phrase)
-                Text(candidate.name + " · " + (candidate.quantity?.toPlainString() ?: "—") + " " +
-                    (candidate.unit?.label(language) ?: "—") + " · " + (candidate.price?.toPlainString() ?: "—") + " " + currency.name)
-                if (candidate.mode == null && !candidate.conflictingMarkers) {
-                    Actions {
-                        PriceMode.entries.forEach { mode ->
-                            val item = BatchReview.item(candidate, mode, currency, "option")
-                            FilterChip(selected = chosen(index) == mode,
-                                onClick = { choices = choices + (index to mode); selected = selected - index },
-                                enabled = item != null,
-                                label = {
-                                    Text(language.text(if (mode == PriceMode.PER_UNIT) Label.UNIT_PRICE else Label.LINE_PRICE) +
-                                        if (item != null) " = " + model.settings.amount(item.lineTotal(currency), currency) else "")
-                                })
-                        }
-                    }
-                }
-                val item = preview(index)
-                if (item == null) ErrorText(language.text(Label.REVIEW_WARNING))
-                else {
-                    Text(language.text(Label.ITEM_TOTAL) + ": " + model.settings.amount(item.lineTotal(currency), currency))
-                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        Checkbox(checked = index in selected, onCheckedChange = { value ->
-                            selected = if (value) selected + index else selected - index
-                        })
-                        Text(language.pick("مقدار اور قیمت درست ہیں", "मात्रा और कीमत सही हैं"))
-                    }
-                }
-            }
-        }
-        val sum = ready.fold(java.math.BigDecimal.ZERO) { total, item -> total + item.lineTotal(currency) }
-        Text(language.pick("منتخب آئٹمز کی رقم: ", "चुनी हुई वस्तुओं की रकम: ") + model.settings.amount(sum, currency))
-        Button(enabled = ready.isNotEmpty() && ready.size == selected.size, onClick = {
-            val modes = selected.mapNotNull { index -> chosen(index)?.let { index to it } }.toMap()
-            if (modes.size == selected.size && model.applyVoiceBatch(snapshot, modes)) onApplied()
-        }) { Text(language.pick("منتخب آئٹمز بل میں شامل کریں", "चुनी हुई वस्तुएँ बिल में जोड़ें")) }
     }
 }
 

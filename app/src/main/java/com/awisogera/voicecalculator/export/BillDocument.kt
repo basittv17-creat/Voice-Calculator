@@ -25,6 +25,7 @@ data class BillDocument(
     val title = "Voice Calculator — " + label("بول کر حساب", "बोलकर हिसाब")
     val date: String = SimpleDateFormat("yyyy-MM-dd HH:mm Z", Locale.ROOT).format(Date(timestamp))
     val metadata = listOf(
+        label("دکان", "दुकान") to draft.shop,
         label("بل نمبر", "बिल नंबर") to number,
         label("تاریخ", "दिनांक") to date,
         label("کرنسی", "मुद्रा") to draft.currency.name,
@@ -49,10 +50,17 @@ data class BillDocument(
 
     internal val itemRows = draft.items.map { item ->
         listOf(
-            Cell.Text(item.name), Cell.Number(item.quantity), Cell.Text(item.unitLabel(language)),
+            Cell.Text(item.name), Cell.Number(item.quantity), Cell.Text(item.unitLabel(language) + if (item.unit != item.rateUnit) " / " + item.rateUnit.label(language) else ""),
             if (item.mode == PriceMode.PER_UNIT) Cell.Number(item.price) else Cell.Text(""),
             Cell.Number(item.lineTotal(draft.currency))
         )
+    }
+
+    fun plainText() = sheetRows().joinToString("\n") { row ->
+        row.joinToString(" · ") { cell -> when (cell) {
+            is Cell.Text -> cell.value
+            is Cell.Number -> cell.value.toPlainString()
+        } }
     }
 
     internal fun sheetRows(): Sequence<List<Cell>> = sequence {

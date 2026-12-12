@@ -1006,3 +1006,15 @@ Added batch candidate previews, explicit individual or all-ambiguous price-mode 
 ### 22.6 Bundled narration playback source
 
 VoiceGuideNarration now prefers a selected-language fixed raw audio resource if present, with MediaPlayer lifecycle/replay/stop handling and fallback to installed non-network TTS. The exact expected resource names, provenance, redistribution license and native pronunciation review requirements are recorded in docs/tutorial-audio.md. No audio files are present: this environment did not have a suitable verified Pakistani Urdu/Hindi narration generator. Do not claim permanent audio playback until approved files are actually packaged and device-verified. No build, binary package or signing; revised estimates remain unchanged.
+
+### 20.7 Source milestone and remaining evidence
+
+Historical Section 19 estimate: 81% overall, 89% across source workstreams. Under the expanded requirements the current estimate is **80% overall** (80 of 100 points) and **88% across B–H** (75 of 85 points). A 100%, B 100%, C 100%, D 100%, E 60%, F 90%, G 100%, H 90%, I 0%. These are source-review estimates. No build, device acceptance or speech accuracy measurement was performed.
+
+Evidence includes the Batch parser, stable-ID review workflow, repeat-apply guards, Room schema 2 and workspace checkpoints, locally selected evaluation packs, finish/cancel lifecycle, domain and batch fixtures, receipt changes and history backup. See README, docs/database.md, docs/speech-models.md and docs/device-checklist.md. Real Urdu/Hindi shop speech, platform compatibility, migration and backup behavior require actual execution. Production delivery and model selection await separate approval and device evidence.
+
+### 22.7 Integrated source review
+
+The Section 20.7 estimates above supersede 22.5 (80% overall, 88% B–H, device evidence 0%). The guide supports language selection, local replay, stop, and private reuse of successfully synthesized fixed lessons. Practice has its own transcript. Confirmation checks both item names, units, quantities, price types and amounts, even when a wrong answer totals PKR 600. Repeated dictation offers append or explicit replacement of input. Pending real rows and draft recovery are separate from practice. Section 21 evaluation results can be reviewed with parsed lines and totals before choosing a transcript.
+
+Source fixtures cover both lesson languages, incorrect same-total answers and workspace reopening. No tests or builds ran. Approved recordings, production model assets, streaming recognition, acoustic quality and device acceptance remain outstanding. See docs/tutorial-audio.md and docs/device-checklist.md.

@@ -15,3 +15,7 @@ Version 1 has no predecessor. The Room Gradle plugin points to `app/schemas`. Ca
 
 
 The [instrumentation test](../app/src/androidTest/java/com/awasigogera/voicecalculator/RoomHistoryTest.kt) uses an isolated database. It covers close and reopen, preference persistence, revision conflicts, rollback on duplicate row IDs, cascading deletion and monotonic numbering. Execution awaits separate authorization.
+
+Schema 2 adds a singleton JSON workspace, nullable receipt shop information, the original percentage input and the explicit rate denominator. Migration 1→2 leaves existing discounts fixed and reads a null denominator as the historical item unit. The workspace contains the current draft, pending review rows and original phrases, typed text, favorites, and draft start time. Checkpoints use one Room write and do not allocate a bill number. Saving a bill and replacing its workspace snapshot use one transaction.
+
+History backup version 1 contains saved bill headers and rows. It excludes the current workspace and settings. Import is limited to 16 MiB and checks identifiers, bill numbers, row positions, decimal totals and foreign keys before presenting a preview. Merge keeps matching IDs, allocates a new number on a number collision and preserves existing bills. Replace requires explicit selection. The Room transaction rolls back any failed insert. Protect exported JSON as a readable copy of customer data.

@@ -4,6 +4,7 @@ import androidx.room.*
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "bills", indices = [Index(value = ["number"], unique = true)])
+@kotlinx.serialization.Serializable
 data class BillEntity(
     @PrimaryKey val id: String,
     val number: String,
@@ -20,6 +21,8 @@ data class BillEntity(
     val received: String,
     val balance: String,
     val direction: String,
+    val shop: String?,
+    val percentInput: String?,
     val saved: Boolean
 )
 
@@ -31,6 +34,7 @@ data class BillEntity(
     )],
     indices = [Index(value = ["billId"])]
 )
+@kotlinx.serialization.Serializable
 data class ItemEntity(
     @PrimaryKey val id: String,
     val billId: String,
@@ -42,6 +46,7 @@ data class ItemEntity(
     val mode: String,
     val unitPrice: String?,
     val lineTotal: String,
+    val rateUnit: String?,
     val originalPhrase: String?
 )
 
@@ -58,13 +63,30 @@ data class SettingsEntity(
 @Entity(tableName = "bill_number_counter")
 data class BillNumberCounter(@PrimaryKey val id: Int = 1, val nextNumber: Long)
 
+@kotlinx.serialization.Serializable
 data class StoredBill(
     @Embedded val bill: BillEntity,
     @Relation(parentColumn = "id", entityColumn = "billId") val items: List<ItemEntity>
 )
 
+@Entity(tableName = "workspace")
+data class WorkspaceEntity(@PrimaryKey val id: Int = 1, val content: String)
+
 @Dao
 interface BillingDao {
+    @Query("SELECT content FROM workspace WHERE id=1")
+    suspend fun workspace(): String?
+
+    @Upsert
+    suspend fun checkpoint(value: WorkspaceEntity)
+
+    @Query("DELETE FROM bills")
+    suspend fun clearHistory()
+
+    @Transaction
+    @Query("SELECT * FROM bills ORDER BY number")
+    suspend fun allBills(): List<StoredBill>
+
     @Transaction
     @Query("SELECT * FROM bills WHERE saved = 1 ORDER BY createdAt DESC, number DESC")
     fun history(): Flow<List<StoredBill>>
@@ -97,7 +119,16 @@ interface BillingDao {
     suspend fun writeSettings(settings: SettingsEntity)
 }
 
-@Database(entities = [BillEntity::class, ItemEntity::class, SettingsEntity::class, BillNumberCounter::class], version = 1)
+@Database(entities = [BillEntity::class, ItemEntity::class, SettingsEntity::class, BillNumberCounter::class, WorkspaceEntity::class], version = 2)
 abstract class BillingDatabase : RoomDatabase() {
     abstract fun billing(): BillingDao
+}
+
+val MIGRATION_1_2 = object : androidx.room.migration.Migration(1, 2) {
+    override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE bills ADD COLUMN shop TEXT")
+        db.execSQL("ALTER TABLE bills ADD COLUMN percentInput TEXT")
+        db.execSQL("ALTER TABLE bill_items ADD COLUMN rateUnit TEXT")
+        db.execSQL("CREATE TABLE workspace (id INTEGER NOT NULL PRIMARY KEY, content TEXT NOT NULL)")
+    }
 }
